@@ -360,6 +360,36 @@ This makes a build to share at `dist/release/nested-folders-<version>.xpi`.
 It uses the plain version from `manifest.json` and contains nothing about your
 computer.
 
+### Checks
+
+Every pull request, and every push to `main`, runs
+`.github/workflows/check.yml`. It fails if:
+
+- a script or JSON file doesn't parse;
+- the manifest, a page or a script refers to a file that doesn't exist;
+- `experiment/schema.json` and `experiment/parent.js` don't list the same
+  functions and events (either way, the add-on wouldn't start);
+- the release package is missing a file, usually a new one not added to
+  `FILES` in `build.sh`.
+
+It warns, without failing, when a pull request changes the add-on but not its
+version, since Firefox only updates to a higher version. It also runs
+Mozilla's `web-ext lint` for advice. That never fails the check, because it
+also flags the privileged experiment, which is on purpose.
+
+Run the same checks before you push (you need Node.js):
+
+```bash
+node tools/check.mjs && bash build.sh release && node tools/check.mjs --package
+```
+
+To stop failing pull requests from being merged, open the repository's
+**Settings → Rules → Rulesets** on GitHub (or **Branches** on older
+settings pages), protect `main`, and require the **check** status check.
+
+The checks don't run Firefox, so they can't tell whether a Firefox update has
+broken the add-on. Try a build in Firefox before releasing.
+
 ### Sharing on GitHub with automatic updates
 
 A GitHub Action (`.github/workflows/release.yml`) builds and publishes each
@@ -479,6 +509,8 @@ pages. Rebuild to see a change.
 - `build.sh`: packaging, described above.
 - `.github/workflows/release.yml`: builds and publishes a release when you
   push a version tag.
+- `.github/workflows/check.yml` and `tools/check.mjs`: the checks on pull
+  requests, described above.
 - `.gitignore`: keeps built packages out of git. Local builds contain your
   file path.
 - `docs/`: the screenshot in this README.
