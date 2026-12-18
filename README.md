@@ -328,8 +328,10 @@ warns you if the repository is private.
 
 The action checks that the tag matches `manifest.json`. It then builds the
 package with your repository's update address and creates a release with two
-files: the `.xpi` and `updates.json`. Follow it in the repository's
-**Actions** tab.
+files: the `.xpi` and `updates.json`. If you already made a release for that
+tag on github.com, it adds the two files to that one instead. Publish it
+rather than leaving it as a draft, or Firefox won't see it. Follow the action
+in the repository's **Actions** tab.
 
 Point people at the repository's Releases page for their first install. From
 then on, Firefox checks
