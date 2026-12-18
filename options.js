@@ -29,14 +29,16 @@ function renderStatus(section, folder) {
     el.textContent = "Not refreshed yet.";
     return;
   }
+  const jira = folder.source === "jira";
   if (s.lastError) {
     el.classList.add("error");
     el.append(`${s.lastError} `);
-    if (s.errorCode === "signed-out") {
+    const host = jira && jiraSiteHost(folder.site);
+    if (s.errorCode === "signed-out" && (!jira || host)) {
       const a = document.createElement("a");
-      a.href = "https://github.com/login";
+      a.href = jira ? `https://${host}/` : "https://github.com/login";
       a.target = "_blank";
-      a.textContent = "Sign in to GitHub";
+      a.textContent = jira ? "Sign in to Jira" : "Sign in to GitHub";
       el.append(a);
     }
     el.append(` Tried ${timeAgo(s.lastFetched)}.`);
@@ -44,8 +46,24 @@ function renderStatus(section, folder) {
   }
   el.classList.add("ok");
   const n = s.count ?? 0;
-  el.textContent = `${n} pull request${n === 1 ? "" : "s"} · updated ${timeAgo(s.lastFetched)}`;
+  const noun = jira ? "issue" : "pull request";
+  el.textContent = `${n} ${noun}${n === 1 ? "" : "s"} · updated ${timeAgo(s.lastFetched)}`;
 }
+
+// The host of a typed Jira site (as live.js reads it), for the sign-in link.
+function jiraSiteHost(site) {
+  let text = String(site || "").trim();
+  if (!text) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) text = `https://${text}`;
+  try {
+    const url = new URL(text);
+    return url.protocol === "https:" && !url.port && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname) ? url.hostname.toLowerCase() : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+const CHECKBOXES = ["reviewRequested", "authorMe", "assignedMe", "includeDrafts", "assignee", "reporter", "watcher", "openSprints"];
 
 function render() {
   list.textContent = "";
@@ -53,18 +71,36 @@ function render() {
     const section = template.content.firstElementChild.cloneNode(true);
     const field = name => section.querySelector(`[name="${name}"]`);
 
+    const source = folder.source === "jira" ? "jira" : "github";
+    for (const el of section.querySelectorAll("[data-for]")) el.hidden = el.dataset.for !== source;
+    section.querySelector(".source-label").textContent = source === "jira" ? "Jira" : "GitHub";
+    field("path").placeholder = source === "jira" ? "Jira / My Issues" : "GitHub / Pull Requests";
+    section.querySelector(".path-example").textContent = source === "jira" ? "Jira / Bugs" : "GitHub / Reviews";
+
     field("path").value = folder.path;
     field("color").value = folder.color || "grey";
-    for (const key of ["reviewRequested", "authorMe", "assignedMe", "includeDrafts"]) {
+    for (const key of CHECKBOXES) {
       field(key).checked = !!folder[key];
     }
     field("excludeRepos").value = (folder.excludeRepos || []).join("\n");
     field("extraQuery").value = folder.extraQuery || "";
+    field("site").value = folder.site || "";
+    field("jql").value = folder.jql || "";
     field("intervalMinutes").value = String(folder.intervalMinutes || 30);
+
+    // The Jira site is saved when you finish typing it (leave the box or
+    // press Return), so half-typed addresses aren't tried.
+    field("site").addEventListener("change", event => {
+      folder.site = event.target.value.trim();
+      save();
+    });
+    field("site").addEventListener("keydown", event => {
+      if (event.key === "Enter") event.target.blur();
+    });
 
     section.addEventListener("input", event => {
       const t = event.target;
-      if (!t.name) return;
+      if (!t.name || t.name === "site") return;
       if (t.type === "checkbox") folder[t.name] = t.checked;
       else if (t.name === "excludeRepos") folder.excludeRepos = t.value.split("\n").map(s => s.trim()).filter(Boolean);
       else if (t.name === "intervalMinutes") folder.intervalMinutes = Number(t.value);
@@ -95,14 +131,20 @@ function render() {
   }
 }
 
-document.getElementById("add").addEventListener("click", async () => {
-  const folder = await browser.runtime.sendMessage({ type: "live-new-folder" });
+document.getElementById("add-buttons").addEventListener("click", async event => {
+  const button = event.target.closest("button[data-source]");
+  if (!button) return;
+  const folder = await browser.runtime.sendMessage({ type: "live-new-folder", source: button.dataset.source });
   let name = folder.path;
   for (let i = 2; folders.some(f => f.path === name); i++) name = `${folder.path} ${i}`;
   folder.path = name;
   folders.push(folder);
   browser.storage.local.set({ liveFolders: folders });
   render();
+  // A Jira folder needs its site first.
+  const card = list.lastElementChild;
+  if (folder.source === "jira") card?.querySelector('[name="site"]')?.focus();
+  card?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
 
 browser.runtime.onMessage.addListener(async message => {
@@ -387,6 +429,9 @@ const DEFAULT_FOLDER_ICON =
 // The GitHub logo a folder named "GitHub" gets (from Octicons, as in parent.js).
 const GITHUB_FOLDER_ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>';
+// The Jira logo a folder named "Jira" gets (as in parent.js).
+const JIRA_FOLDER_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor"><path d="M12 0C14.2091 0 16 1.79086 16 4V12C16 14.2091 14.2091 16 12 16H4C1.79086 16 0 14.2091 0 12V4C0 1.79086 1.79086 0 4 0H12ZM2.71973 8.00391C2.71985 9.26623 3.71662 10.1279 5.10547 10.1279H6.02637V11.0674C6.02637 12.4838 6.85675 13.5 8.09473 13.5V8.4502C8.09473 8.18845 7.92852 8.00391 7.67188 8.00391H2.71973ZM5.16602 5.50977C5.16613 6.772 6.16209 7.61901 7.55078 7.61914H8.47168V8.55762C8.47168 9.97403 9.31768 10.9902 10.5557 10.9902V5.94043C10.5556 5.67881 10.3738 5.50977 10.1172 5.50977H5.16602ZM7.62695 3C7.62695 4.2624 8.62291 5.1249 10.0117 5.125H10.9326V6.04883C10.9328 7.46494 11.7633 8.48034 13.001 8.48047V3.43066C13.0008 3.18455 12.8346 3 12.5781 3H7.62695Z"/></svg>';
 let folderIconChoices = {};
 let openPickerPath = null;
 
@@ -419,7 +464,8 @@ function iconPreview(folder) {
   box.className = "icon-preview";
   box.style.color = GROUP_COLORS[folder.color] || GROUP_COLORS.grey;
   const name = folderIconChoices[folder.path];
-  const automatic = folder.path.split(" / ").at(-1).toLowerCase() === "github" ? GITHUB_FOLDER_ICON : DEFAULT_FOLDER_ICON;
+  const last = folder.path.split(" / ").at(-1).toLowerCase();
+  const automatic = last === "github" ? GITHUB_FOLDER_ICON : last === "jira" ? JIRA_FOLDER_ICON : DEFAULT_FOLDER_ICON;
   box.append(svgElement((!folder.live && name && FOLDER_ICON_SVG(name)) || automatic));
   return box;
 }

@@ -28,7 +28,7 @@
         "name": "setLiveFolders",
         "type": "function",
         "async": true,
-        "description": "Mark which folders are live, and which of them failed their last refresh.",
+        "description": "Mark which folders are live, where each gets its list (GitHub or a Jira site, whose host fetchSignedIn may then request), and which of them failed their last refresh.",
         "parameters": [
           {
             "name": "folders",
@@ -42,6 +42,14 @@
                 "error": {
                   "type": "string",
                   "optional": true
+                },
+                "source": {
+                  "type": "string",
+                  "optional": true
+                },
+                "host": {
+                  "type": "string",
+                  "optional": true
                 }
               }
             }
@@ -49,10 +57,10 @@
         ]
       },
       {
-        "name": "fetchGitHub",
+        "name": "fetchSignedIn",
         "type": "function",
         "async": true,
-        "description": "GET an https://github.com/ URL with the browser's GitHub sign-in. Resolves to {status, url, text}.",
+        "description": "GET an https://github.com/ URL, or a /rest/api/ URL on a Jira live folder's site, with the browser's sign-in for that site. Resolves to {status, url, text}.",
         "parameters": [
           {
             "name": "url",

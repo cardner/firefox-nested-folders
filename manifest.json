@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Nested Folders",
-  "version": "0.11.0",
-  "description": "Nested and live folders for Firefox's built-in vertical tabs. Name a tab group \"Parent / Child\" to nest it; live folders fill themselves with your GitHub pull requests.",
+  "version": "0.12.0",
+  "description": "Nested and live folders for Firefox's built-in vertical tabs. Name a tab group \"Parent / Child\" to nest it; live folders fill themselves with your GitHub pull requests or Jira issues.",
   "browser_specific_settings": {
     "gecko": {
       "id": "nested-folders@local",
