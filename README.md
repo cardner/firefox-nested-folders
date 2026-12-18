@@ -7,7 +7,8 @@ Arc- and Zen-style folders for Firefox's own vertical tabs:
 - **Tabs that act like saved pages.** Rename them, see when you've browsed away
   from where they started, and click to go back. Open a saved page again from
   a new tab and you're taken to its tab, with its folder opened.
-- **Live GitHub folders** that fill themselves with your open pull requests.
+- **Live folders** that fill themselves with your open GitHub pull requests
+  or Jira issues.
 - **Upcoming meetings from Google Calendar** under your pinned tabs, with a
   **Join** button that opens Zoom in its app.
 - **Folders on all your devices,** through Firefox Sync.
@@ -75,6 +76,10 @@ It takes about five minutes.
   hides the folders inside it. The tab you're on stays visible.
 - **Folders stay above your loose tabs.** You can drag folders to reorder the
   ones at the same level.
+- **Live folders stay at the bottom** of the folder list, below your own
+  folders. So does a parent that holds only live folders, like `GitHub` or
+  `Jira`. A live folder inside a folder that has its own tabs goes to the
+  bottom of that folder.
 - **Making a subfolder:** right-click a tab inside a folder and choose
   **Move to New Subfolder**.
 - **Moving a tab into a folder:** right-click it and choose
@@ -84,7 +89,8 @@ It takes about five minutes.
   folder's colour and stays with the folder when you rename or move it. To go
   back to the plain folder, choose **Folder (default)** or press **Reset** on
   the settings page. Icons are part of the Zen-style look. Live folders keep
-  their pull-request icon.
+  their pull-request or ticket icon. A folder named `GitHub` or `Jira` gets
+  that service's logo unless you pick another icon.
 
 ### Tabs inside folders
 
@@ -182,9 +188,10 @@ How it works, and its limits:
 - **It depends on how Google Calendar's page shows reminders.** If Google
   changes that, meetings stop appearing, and nothing else is affected.
 
+### Live folders
 
-A live folder fills itself with your open pull requests and keeps the list
-current.
+A live folder fills itself with your open GitHub pull requests or Jira issues
+and keeps the list current.
 
 - **Starter folder:** the add-on adds one, `GitHub / Pull Requests`. It shows
   pull requests waiting for your review and ones you opened, and refreshes every
@@ -205,6 +212,24 @@ current.
   settings. Closing the group in the sidebar only brings it back.
 - **Renaming:** rename a live folder in the settings, not in Firefox's group
   editor.
+
+**Jira folders** work the same way, with your Jira issues:
+
+- **Adding one:** on the settings page, press **Add Jira folder** and enter
+  your Jira site, like `yourco.atlassian.net`. Pasting any Jira link works
+  too.
+- **No token needed:** it uses your Jira sign-in in this browser. If you're
+  signed out, its icon turns red and the settings page links to your site.
+- **What it shows:** open issues (anything not in a Done status) assigned to
+  you, reported by you or watched by you, as you choose, newest change first.
+  **Only in open sprints** narrows that to your boards' current sprints. Add
+  your own JQL, like `project = ENG`, or paste a saved filter's link to show
+  that filter. Your JQL can have its own `ORDER BY`.
+- **Tabs:** each issue opens at `https://yoursite/browse/KEY-123`, titled with
+  its key and summary. An issue moved to Done is removed.
+- **Works with Jira Cloud** (`atlassian.net`), and with Jira Server and Data
+  Center on your own address.
+- **Its icon is a ticket,** not Jira's logo.
 
 ### Syncing folders between devices
 
@@ -266,9 +291,11 @@ The **Updates** section of the add-on's settings says which kind you have.
 
 ## Privacy
 
-- **Live folders talk only to github.com.** They load your pull request list
-  with your existing sign-in, and the add-on refuses requests to any other
-  address. Remove all live folders and it doesn't contact GitHub at all.
+- **Live folders talk only to github.com and your Jira site.** They load your
+  pull requests or issues with your existing sign-in. The add-on refuses
+  requests to any other address: for Jira, only the sites you entered for a
+  Jira folder, only Jira's `/rest/api/` addresses there, and only to read.
+  Remove all live folders and it contacts neither.
 - **Meetings stay in Firefox.** With meetings turned on, the add-on reads the
   reminders Google Calendar shows in its tab. It doesn't contact Google
   itself, and meetings are kept only until they end.
@@ -317,8 +344,11 @@ The **Updates** section of the add-on's settings says which kind you have.
   account with **Bookmarks** ticked, and have sync turned on in the add-on.
   Firefox Sync runs every few minutes; **Sync Now** in the account menu runs it
   at once.
-- **A live folder's icon is red.** Sign in to github.com in this browser, then
-  press **Refresh now** in the settings.
+- **A live folder's icon is red.** The settings page says why. Usually you need
+  to sign in to github.com or your Jira site in this browser, then press
+  **Refresh now**. For Jira, check the site address, and that your JQL works
+  in Jira's own issue search. **Only in open sprints** needs Jira Software
+  (boards and sprints).
 - **It stopped working after a Firefox update.** The add-on uses parts of
   Firefox that can change between versions. Check for a newer release.
 
@@ -467,8 +497,8 @@ pages. Rebuild to see a change.
   [Lucide](https://lucide.dev). It's generated: to change which icons are
   offered, edit the list in `tools/make-icons.mjs` and run
   `node tools/make-icons.mjs <path to lucide-react or lucide-static>`.
-- `live.js`: live folders. It fetches the pull request list, then opens, closes
-  and remembers their tabs.
+- `live.js`: live folders. It fetches the pull request list from GitHub or the
+  issue list from Jira, then opens, closes and remembers their tabs.
 - `calendar.js` and `calendar-content.js`: upcoming meetings. The content
   script runs in Google Calendar's page and passes on each reminder;
   `calendar.js` works out the end time and Zoom or Meet link, keeps pinned
@@ -518,5 +548,6 @@ pages. Rebuild to see a change.
 ## License
 
 MIT. See [LICENSE](LICENSE). The GitHub logo is from GitHub's Octicons,
-also under the MIT license. The folder icons are from Lucide, under the ISC
+also under the MIT license. The Jira logo is Atlassian's, and is used only to
+mark folders named Jira; GitHub and Jira are trademarks of their owners. The folder icons are from Lucide, under the ISC
 license, which is included in `icons.js`.

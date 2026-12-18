@@ -1,17 +1,18 @@
 /* Nested Folders: live folders.
  *
- * A live folder fills itself with your open GitHub pull requests and keeps
- * that list current, like Zen's and Arc's live folders:
+ * A live folder fills itself with your open GitHub pull requests or Jira
+ * issues and keeps that list current, like Zen's and Arc's live folders:
  *
- *   - It reads https://github.com/pulls with this browser's GitHub sign-in
- *     (through the privileged part), so there's no token to set up. If you're signed out it says so on the
- *     settings page and leaves the folder alone.
- *   - New pull requests open as unloaded tabs, so they cost almost nothing
- *     until you click them.
- *   - When a pull request is merged, closed, or stops matching, its tab closes
- *     (unless it's the tab you're looking at).
- *   - Close a PR tab yourself, or drag it out of the folder, and it stays gone
- *     until GitHub stops listing it.
+ *   - It reads the list with this browser's sign-in (through the privileged
+ *     part): https://github.com/pulls, or the Jira site's REST API. So there's
+ *     no token to set up. If you're signed out it says so on the settings page
+ *     and leaves the folder alone.
+ *   - New items open as unloaded tabs, so they cost almost nothing until you
+ *     click them.
+ *   - When a pull request is merged or closed, an issue is done, or either
+ *     stops matching, its tab closes (unless it's the tab you're looking at).
+ *   - Close an item's tab yourself, or drag it out of the folder, and it stays
+ *     gone until the list stops including it.
  *   - A failed refresh never closes anything.
  *
  * Settings live in storage.local and are edited on the options page.
@@ -24,8 +25,25 @@ const MAX_ITEMS = 100;
 const RETRY_AFTER_ERROR_MIN = 5;
 
 function newLiveFolder(overrides = {}) {
+  if (overrides.source === "jira") {
+    return {
+      id: crypto.randomUUID(),
+      source: "jira",
+      path: "Jira / My Issues",
+      color: "blue",
+      site: "",
+      assignee: true,
+      reporter: false,
+      watcher: false,
+      openSprints: false,
+      jql: "",
+      intervalMinutes: 30,
+      ...overrides,
+    };
+  }
   return {
     id: crypto.randomUUID(),
+    source: "github",
     path: "GitHub / Pull Requests",
     color: "grey",
     reviewRequested: true,
@@ -74,21 +92,28 @@ async function loadLiveSettings() {
   live.status = s.liveStatus || {};
   live.dismissed = s.liveDismissed || {};
   liveKeys = new Set(live.folders.map(f => keyOf(splitPath(f.path))).filter(Boolean));
-  pushLiveDecorations();
+  // Awaited: a Jira site must be known to the privileged part before a refresh
+  // asks it for that site.
+  await pushLiveDecorations();
 }
 
 function saveLiveState() {
   return browser.storage.local.set({ liveStatus: live.status, liveDismissed: live.dismissed });
 }
 
-// Tell the privileged part which folders are live (it gives them a PR icon,
-// and a warning colour if the last refresh failed).
+const sourceOf = f => (f.source === "jira" ? "jira" : "github");
+
+// Tell the privileged part which folders are live (it gives them a PR or
+// ticket icon, and a warning colour if the last refresh failed), and which
+// Jira sites it may then fetch from.
 function pushLiveDecorations() {
   const folders = live.folders.map(f => ({
     path: f.path,
     error: live.status[f.id]?.lastError || "",
+    source: sourceOf(f),
+    host: sourceOf(f) === "jira" ? jiraHost(f.site) || "" : "",
   }));
-  browser.nestedFolders.setLiveFolders(folders).catch(e => console.error(e));
+  return browser.nestedFolders.setLiveFolders(folders).catch(e => console.error(e));
 }
 
 /* ---- Talking to GitHub -------------------------------------------------- */
@@ -155,7 +180,7 @@ async function fetchPullRequests(f) {
   try {
     // Made by the privileged part so the request carries the browser's GitHub
     // sign-in (an add-on's own fetch() doesn't).
-    res = await browser.nestedFolders.fetchGitHub(url.href, { Accept: "application/json" });
+    res = await browser.nestedFolders.fetchSignedIn(url.href, { Accept: "application/json" });
   } catch (e) {
     throw new LiveError("network", "Couldn't reach GitHub.");
   }
@@ -196,13 +221,167 @@ async function fetchPullRequests(f) {
   });
 }
 
-/* ---- Keeping the folder's tabs in line with the list --------------------- */
+/* ---- Talking to Jira ---------------------------------------------------- */
+
+// The host of a Jira site as typed in the settings: "yourco.atlassian.net",
+// or any address on it, like a pasted issue link. Null if it isn't one.
+function jiraHost(site) {
+  let text = String(site || "").trim();
+  if (!text) {
+    return null;
+  }
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
+    text = `https://${text}`;
+  }
+  try {
+    const url = new URL(text);
+    if (url.protocol !== "https:" || url.port || url.username || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname)) {
+      return null;
+    }
+    return url.hostname.toLowerCase();
+  } catch (e) {
+    return null;
+  }
+}
+
+// The extra search as JQL. A pasted saved-filter link becomes "filter = N".
+// Its own ORDER BY, if it has one, replaces the default order.
+function splitExtraJql(text) {
+  let extra = String(text || "").trim();
+  const filter = /^https?:\/\/\S*?(?:[?&]filter=|\/filters?\/)(\d+)/i.exec(extra);
+  if (filter) {
+    extra = `filter = ${filter[1]}`;
+  }
+  const at = extra.search(/\border\s+by\b/i);
+  if (at === -1) {
+    return { where: extra, order: "" };
+  }
+  return { where: extra.slice(0, at).trim(), order: extra.slice(at).trim() };
+}
+
+function buildJql(f) {
+  const who = [
+    f.assignee && "assignee = currentUser()",
+    f.reporter && "reporter = currentUser()",
+    f.watcher && "watcher = currentUser()",
+  ].filter(Boolean);
+  const { where, order } = splitExtraJql(f.jql);
+  const parts = ["statusCategory != Done"];
+  if (who.length) {
+    parts.push(`(${who.join(" OR ")})`);
+  }
+  if (f.openSprints) {
+    parts.push("sprint in openSprints()");
+  }
+  if (where) {
+    parts.push(`(${where})`);
+  }
+  return {
+    jql: `${parts.join(" AND ")} ${order || "ORDER BY updated DESC"}`,
+    // Not every open issue on the site: something has to narrow it down.
+    hasFilter: who.length > 0 || !!where,
+  };
+}
+
+async function jiraRequest(host, path) {
+  try {
+    return await browser.nestedFolders.fetchSignedIn(`https://${host}${path}`, {
+      Accept: "application/json",
+    });
+  } catch (e) {
+    throw new LiveError("network", `Couldn't reach ${host}.`);
+  }
+}
+
+// Jira's own error text, from a reply like {"errorMessages": ["..."]}.
+function jiraMessage(res) {
+  const data = tryJSON(res.text);
+  const messages = [...(data?.errorMessages || []), ...Object.values(data?.errors || {})];
+  return messages.filter(m => typeof m === "string").join(" ");
+}
+
+const signedOutOfJira = res => res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400);
+
+async function fetchJiraIssues(f) {
+  const host = jiraHost(f.site);
+  if (!host) {
+    throw new LiveError("no-site", "Enter your Jira site, like yourco.atlassian.net.");
+  }
+  const { jql, hasFilter } = buildJql(f);
+  if (!hasFilter) {
+    throw new LiveError("no-filter", "Pick at least one kind of issue to show, or add a JQL search.");
+  }
+
+  // Asked first: a signed-out search can quietly come back empty.
+  const me = await jiraRequest(host, "/rest/api/2/myself");
+  if (signedOutOfJira(me)) {
+    throw new LiveError("signed-out", "Not signed in to Jira in this browser.");
+  }
+  if (me.status === 404) {
+    throw new LiveError("not-jira", `${host} doesn't look like a Jira site.`);
+  }
+  if (me.status < 200 || me.status >= 300) {
+    throw new LiveError("http", `Jira returned an error (${me.status}).`);
+  }
+
+  const params = new URLSearchParams({ jql, fields: "summary", maxResults: String(MAX_ITEMS) });
+  // Jira Cloud's search, then the one Jira Server and Data Center have.
+  let res = await jiraRequest(host, `/rest/api/3/search/jql?${params}`);
+  if (res.status === 404) {
+    res = await jiraRequest(host, `/rest/api/2/search?${params}`);
+  }
+  if (signedOutOfJira(res)) {
+    throw new LiveError("signed-out", "Not signed in to Jira in this browser.");
+  }
+  if (res.status === 400) {
+    const why = jiraMessage(res);
+    throw new LiveError("query", `Jira didn't accept the search${why ? `: ${why}` : "."}`);
+  }
+  if (res.status < 200 || res.status >= 300) {
+    throw new LiveError("http", `Jira returned an error (${res.status}).`);
+  }
+  const issues = tryJSON(res.text)?.issues;
+  if (!Array.isArray(issues)) {
+    throw new LiveError("format", "Couldn't read Jira's issue list.");
+  }
+  return issues
+    .filter(issue => typeof issue?.key === "string")
+    .slice(0, MAX_ITEMS)
+    .map(issue => {
+      const key = issue.key.toUpperCase();
+      const summary = typeof issue.fields?.summary === "string" ? issue.fields.summary.trim() : "";
+      return {
+        id: key,
+        url: `https://${host}/browse/${encodeURIComponent(key)}`,
+        title: summary ? `${key} ${summary}` : key,
+      };
+    });
+}
+
+/* ---- Each kind of live folder ------------------------------------------- */
 
 const PR_URL = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/i;
-const prIdOf = url => {
-  const m = PR_URL.exec(url || "");
-  return m ? `${m[1]}#${m[2]}`.toLowerCase() : null;
+const ISSUE_URL = /^https:\/\/([^/]+)\/browse\/([A-Z][A-Z0-9_]*-\d+)(?:[/?#]|$)/i;
+
+const SOURCES = {
+  github: {
+    fetch: fetchPullRequests,
+    // The pull request a tab shows, if any, as an item id.
+    idOf(url) {
+      const m = PR_URL.exec(url || "");
+      return m ? `${m[1]}#${m[2]}`.toLowerCase() : null;
+    },
+  },
+  jira: {
+    fetch: fetchJiraIssues,
+    idOf(url, f) {
+      const m = ISSUE_URL.exec(url || "");
+      return m && m[1].toLowerCase() === jiraHost(f.site) ? m[2].toUpperCase() : null;
+    },
+  },
 };
+
+/* ---- Keeping the folder's tabs in line with the list --------------------- */
 
 async function findLiveGroup(f) {
   const key = keyOf(splitPath(f.path));
@@ -227,22 +406,22 @@ async function syncLiveFolder(f, items) {
   const inFolder = tabs.filter(t => t.groupId === group.id && !isPlaceholder(t));
 
   const ours = new Map(); // item id -> tab this folder opened
-  const showing = new Set(); // PRs already open in the folder, ours or not
+  const showing = new Set(); // items already open in the folder, ours or not
   for (const t of inFolder) {
     const value = await browser.sessions.getTabValue(t.id, LIVE_TAB_KEY);
     if (value?.folder === f.id) {
       ours.set(value.item, t);
       live.tabs.set(t.id, value);
     }
-    const pr = prIdOf(t.url);
-    if (pr) {
-      showing.add(pr);
+    const shown = SOURCES[sourceOf(f)].idOf(t.url, f);
+    if (shown) {
+      showing.add(shown);
     }
   }
 
   const wanted = new Map(items.map(i => [i.id, i]));
 
-  // Close tabs for PRs that are no longer listed, except the one in view.
+  // Close tabs for items that are no longer listed, except the one in view.
   const close = [];
   for (const [item, t] of ours) {
     if (!wanted.has(item) && !t.active) {
@@ -255,11 +434,11 @@ async function syncLiveFolder(f, items) {
     await browser.tabs.remove(close);
   }
 
-  // Forget dismissals for PRs GitHub no longer lists.
+  // Forget dismissals for items the list no longer has.
   live.dismissed[f.id] = (live.dismissed[f.id] || []).filter(id => wanted.has(id));
   const dismissed = new Set(live.dismissed[f.id]);
 
-  // Open the new ones, unloaded, in GitHub's order (most recently updated).
+  // Open the new ones, unloaded, in the list's order (most recently updated).
   for (const item of items) {
     if (ours.has(item.id) || showing.has(item.id) || dismissed.has(item.id)) {
       continue;
@@ -295,7 +474,7 @@ async function refreshLiveFolder(f) {
   try {
     // Show the folder straight away, even before the first successful refresh.
     await ensureLiveGroup(f);
-    const items = await fetchPullRequests(f);
+    const items = await SOURCES[sourceOf(f)].fetch(f);
     await syncLiveFolder(f, items);
     Object.assign(status, { lastFetched: Date.now(), lastError: null, errorCode: null, count: items.length });
   } catch (e) {
@@ -351,7 +530,7 @@ browser.tabs.onRemoved.addListener((tabId, info) => {
   }
 });
 
-// Dragging a PR tab out of its live folder keeps it as an ordinary tab.
+// Dragging an item's tab out of its live folder keeps it as an ordinary tab.
 browser.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
   if (!("groupId" in changeInfo) || !live.tabs.has(tabId)) {
     return;
@@ -381,8 +560,8 @@ browser.runtime.onMessage.addListener(message => {
     case "live-get-status":
       return Promise.resolve(live.status);
     case "live-new-folder":
-      return Promise.resolve(newLiveFolder());
-    // Used by the test harness to check syncing without a GitHub sign-in.
+      return Promise.resolve(newLiveFolder({ source: message.source === "jira" ? "jira" : "github" }));
+    // Used by the test harness to check syncing without a sign-in.
     case "live-test-sync": {
       const f = live.folders.find(x => x.id === message.id);
       return f ? enqueue(() => syncLiveFolder(f, message.items)) : Promise.resolve();

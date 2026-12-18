@@ -71,7 +71,7 @@
 
   <section id="icons" class="general icons">
     <h2>Folder icons</h2>
-    <p class="hint">Pick an icon for any folder. You can also right-click a folder in the sidebar and choose <b>Change Icon…</b>. Icons are part of the Zen-style look, and live folders keep their pull-request icon.</p>
+    <p class="hint">Pick an icon for any folder. You can also right-click a folder in the sidebar and choose <b>Change Icon…</b>. Icons are part of the Zen-style look. Folders named <b>GitHub</b> or <b>Jira</b> get that service's logo, and live folders keep their pull-request or ticket icon.</p>
     <ul id="icon-folders" class="icon-folders"></ul>
     <p class="hint" id="icon-empty" hidden>You don't have any folders yet. Right-click a tab and choose <b>Add Tab to New Group</b> to make one.</p>
   </section>
@@ -86,12 +86,15 @@
 
   <header class="section-head">
     <h2>Live folders</h2>
-    <p class="lede">Folders that fill themselves with your open GitHub pull requests. They use this browser's GitHub sign-in, so there's no token to set up. New pull requests open as unloaded tabs; merged or closed ones are removed.</p>
+    <p class="lede">Folders that fill themselves with your open GitHub pull requests or Jira issues. They use this browser's sign-in to GitHub or Jira, so there's no token to set up. New items open as unloaded tabs; merged, closed or done ones are removed.</p>
   </header>
 
   <div id="folders"></div>
 
-  <button id="add" type="button" class="secondary">Add live folder</button>
+  <div class="add-buttons" id="add-buttons">
+    <button type="button" class="secondary" data-source="github">Add GitHub folder</button>
+    <button type="button" class="secondary" data-source="jira">Add Jira folder</button>
+  </div>
 
   <section id="updates" class="updates">
     <h2>Updates</h2>
@@ -111,6 +114,7 @@
 
   <template id="folder-template">
     <section class="folder">
+      <p class="source-label"></p>
       <div class="folder-head">
         <label class="field grow">
           <span>Folder</span>
@@ -124,9 +128,24 @@
           </select>
         </label>
       </div>
-      <p class="hint">Use <code>/</code> to nest it, for example <code>GitHub / Reviews</code>.</p>
+      <p class="hint">Use <code>/</code> to nest it, for example <code class="path-example">GitHub / Reviews</code>.</p>
 
-      <fieldset>
+      <div class="row" data-for="jira">
+        <label class="field grow">
+          <span>Jira site <em>(like <code>yourco.atlassian.net</code>)</em></span>
+          <input name="site" type="text" placeholder="yourco.atlassian.net" spellcheck="false" autocomplete="off">
+        </label>
+      </div>
+
+      <fieldset data-for="jira">
+        <legend>Show open issues</legend>
+        <label class="check"><input name="assignee" type="checkbox"> Assigned to you</label>
+        <label class="check"><input name="reporter" type="checkbox"> Reported by you</label>
+        <label class="check"><input name="watcher" type="checkbox"> Watched by you</label>
+        <label class="check"><input name="openSprints" type="checkbox"> Only in open sprints</label>
+      </fieldset>
+
+      <fieldset data-for="github">
         <legend>Show open pull requests</legend>
         <label class="check"><input name="reviewRequested" type="checkbox"> Waiting for your review</label>
         <label class="check"><input name="authorMe" type="checkbox"> Created by you</label>
@@ -134,16 +153,20 @@
         <label class="check"><input name="includeDrafts" type="checkbox"> Include drafts</label>
       </fieldset>
 
-      <div class="row">
+      <div class="row" data-for="github">
         <label class="field grow">
           <span>Hide repositories <em>(one per line, like <code>owner/repo</code>)</em></span>
           <textarea name="excludeRepos" rows="2" spellcheck="false"></textarea>
         </label>
       </div>
       <div class="row">
-        <label class="field grow">
+        <label class="field grow" data-for="github">
           <span>Extra search terms <em>(optional, GitHub search syntax, like <code>org:my-org</code>)</em></span>
           <input name="extraQuery" type="text" spellcheck="false">
+        </label>
+        <label class="field grow" data-for="jira">
+          <span>Extra JQL <em>(optional, like <code>project = ENG</code>, or paste a saved filter's link)</em></span>
+          <input name="jql" type="text" spellcheck="false">
         </label>
         <label class="field">
           <span>Refresh every</span>

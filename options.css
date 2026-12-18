@@ -59,7 +59,10 @@ button {
 button.secondary:hover { background: color-mix(in srgb, var(--accent) 10%, var(--field)); }
 button.danger { color: var(--danger); }
 button.danger:hover { background: color-mix(in srgb, var(--danger) 10%, var(--field)); }
-#add { margin-top: 4px; }
+.add-buttons { display: flex; gap: 8px; }
+.add-buttons button { margin-top: 4px; }
+.folder [data-for][hidden] { display: none; }
+.source-label { margin: 0 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 
 .updates { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); }
 h2 { font-size: 17px; margin: 0 0 6px; }

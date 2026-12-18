@@ -5,7 +5,8 @@
  * real tab order matching that tree:
  *
  *   - Folders sit above loose tabs, in tree order: each folder is followed by
- *     its subfolders. Siblings keep the order you put them in.
+ *     its subfolders. Siblings keep the order you put them in, except that
+ *     live folders (GitHub, Jira) always come after the others.
  *   - A parent folder that only holds subfolders is kept alive by one hidden
  *     placeholder tab (Firefox deletes a group when its last tab leaves).
  *
@@ -229,6 +230,37 @@ async function arrange(windowId) {
     }
     (parent ? children.get(parent) : roots).push(n);
   }
+
+  // Live folders go below their ordinary siblings, and so does a parent
+  // folder that holds only live folders (like "GitHub" or "Jira"), so they
+  // end up at the bottom of the list. A parent with tabs of its own stays
+  // where you put it, with its live folders at the bottom inside it.
+  const ownTabs = new Map();
+  for (const t of state.tabs) {
+    if (inGroup(t) && !isPlaceholder(t)) {
+      ownTabs.set(t.groupId, (ownTabs.get(t.groupId) || 0) + 1);
+    }
+  }
+  const sinks = new Map();
+  const sinksDown = n => {
+    if (!sinks.has(n)) {
+      const kids = children.get(n);
+      kids.forEach(sinksDown);
+      sinks.set(
+        n,
+        liveKeys.has(keyOf(n.segs)) ||
+          (kids.length > 0 && !ownTabs.get(n.g.id) && kids.every(k => sinks.get(k)))
+      );
+    }
+    return sinks.get(n);
+  };
+  // Sorting is stable, so each group keeps its own order.
+  const liveLast = list => list.sort((a, b) => sinksDown(a) - sinksDown(b));
+  liveLast(roots);
+  for (const kids of children.values()) {
+    liveLast(kids);
+  }
+
   const order = [];
   const walk = n => {
     order.push(n.g.id);

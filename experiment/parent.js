@@ -82,12 +82,31 @@ const PR_ICON =
       "</svg>"
   );
 
+// A ticket: a card with a notch in each side and a perforated line across
+// it. Drawn for this add-on. Jira live folders get it.
+const TICKET_ICON =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>" +
+      "<path fill-rule='evenodd' d='M2 3.5h12a1 1 0 0 1 1 1v2a1.5 1.5 0 0 0 0 3v2a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1v-2a1.5 1.5 0 0 0 0-3v-2a1 1 0 0 1 1-1ZM10.25 5v1.5h1.25V5ZM10.25 7.25v1.5h1.25v-1.5ZM10.25 9.5V11h1.25V9.5Z'/>" +
+      "</svg>"
+  );
+
 // The GitHub mark, from GitHub's Octicons set (MIT licence): "mark-github", 16px.
 const GITHUB_ICON =
   "data:image/svg+xml," +
   encodeURIComponent(
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>" +
       "<path d='M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z'/>" +
+      "</svg>"
+  );
+
+// Jira's logo: Atlassian's one-colour Jira logomark, 16px.
+const JIRA_ICON =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'>" +
+      "<path d='M12 0C14.2091 0 16 1.79086 16 4V12C16 14.2091 14.2091 16 12 16H4C1.79086 16 0 14.2091 0 12V4C0 1.79086 1.79086 0 4 0H12ZM2.71973 8.00391C2.71985 9.26623 3.71662 10.1279 5.10547 10.1279H6.02637V11.0674C6.02637 12.4838 6.85675 13.5 8.09473 13.5V8.4502C8.09473 8.18845 7.92852 8.00391 7.67188 8.00391H2.71973ZM5.16602 5.50977C5.16613 6.772 6.16209 7.61901 7.55078 7.61914H8.47168V8.55762C8.47168 9.97403 9.31768 10.9902 10.5557 10.9902V5.94043C10.5556 5.67881 10.3738 5.50977 10.1172 5.50977H5.16602ZM7.62695 3C7.62695 4.2624 8.62291 5.1249 10.0117 5.125H10.9326V6.04883C10.9328 7.46494 11.7633 8.48034 13.001 8.48047V3.43066C13.0008 3.18455 12.8346 3 12.5781 3H7.62695Z'/>" +
       "</svg>"
   );
 
@@ -197,16 +216,25 @@ const CSS = `
   display: none !important;
 }
 
-/* A folder named "GitHub" gets the GitHub mark. Live folders get a
-   pull-request icon, and turn it red when their last refresh failed (details
-   on the add-on's settings page). */
+/* A folder named "GitHub" gets the GitHub mark, and one named "Jira" the Jira
+   logo. Live folders get a
+   pull-request icon (a ticket for Jira ones), and turn it red when their last
+   refresh failed (details on the add-on's settings page). */
 #tabbrowser-tabs tab-group[zs-github] {
   --zs-folder-icon-open: url("${GITHUB_ICON}");
   --zs-folder-icon-closed: url("${GITHUB_ICON}");
 }
+#tabbrowser-tabs tab-group[zs-jira] {
+  --zs-folder-icon-open: url("${JIRA_ICON}");
+  --zs-folder-icon-closed: url("${JIRA_ICON}");
+}
 #tabbrowser-tabs tab-group[zs-live] {
   --zs-folder-icon-open: url("${PR_ICON}");
   --zs-folder-icon-closed: url("${PR_ICON}");
+}
+#tabbrowser-tabs tab-group[zs-live="jira"] {
+  --zs-folder-icon-open: url("${TICKET_ICON}");
+  --zs-folder-icon-closed: url("${TICKET_ICON}");
 }
 #tabbrowser-tabs[orient="vertical"][expanded] tab-group[zs-live-error] .tab-group-label-hover-highlight::before {
   background-color: light-dark(#c4314b, #ff7a8a) !important;
@@ -389,17 +417,39 @@ function setAttr(el, name, value) {
 }
 
 
-/* ---- Requests to github.com with the browser's GitHub sign-in ------------
-   An add-on's own fetch() is a cross-site request, so Firefox holds back
-   GitHub's sign-in cookies. This makes the request as github.com itself, the
-   way a GitHub page would, so the cookies go along. It only ever talks to
-   https://github.com. */
+/* ---- Requests with the browser's sign-in, for live folders --------------
+   An add-on's own fetch() is a cross-site request, so Firefox holds back the
+   site's sign-in cookies. This makes the request as the site itself, the way
+   one of its own pages would, so the cookies go along. It only makes GET
+   requests, and only to:
+     - https://github.com, and
+     - the Jira sites of your Jira live folders, under /rest/api/ only, without
+       following redirects (a redirect there means you're signed out). */
 const MAX_BYTES = 5 * 1024 * 1024;
+// Hosts of the Jira sites live folders use (set by setLiveFolders).
+let jiraHosts = new Set();
 
-function fetchGitHub(url, headers = {}) {
-  const uri = Services.io.newURI(url);
-  if (uri.scheme !== "https" || uri.host !== "github.com") {
-    return Promise.reject(new Error("Only https://github.com/ can be requested."));
+function signedInRequestAllowed(uri) {
+  if (uri.scheme !== "https") {
+    return false;
+  }
+  if (uri.host === "github.com") {
+    return true;
+  }
+  return jiraHosts.has(uri.host) && uri.port === -1 && uri.filePath.startsWith("/rest/api/");
+}
+
+function fetchSignedIn(url, headers = {}) {
+  let uri;
+  try {
+    uri = Services.io.newURI(url);
+  } catch (e) {
+    return Promise.reject(new Error("Not a web address."));
+  }
+  if (!signedInRequestAllowed(uri)) {
+    return Promise.reject(
+      new Error("Only https://github.com/ and your Jira live folders' sites can be requested.")
+    );
   }
   const { NetUtil } = ChromeUtils.importESModule("resource://gre/modules/NetUtil.sys.mjs");
   const Ci = Components.interfaces;
@@ -417,6 +467,10 @@ function fetchGitHub(url, headers = {}) {
     channel.setRequestHeader(name, String(value), false);
   }
   channel.loadFlags |= Ci.nsIRequest.LOAD_BYPASS_CACHE;
+  if (uri.host !== "github.com") {
+    // Hand back a redirect (to a sign-in page) rather than following it.
+    channel.redirectionLimit = 0;
+  }
 
   return new Promise((resolve, reject) => {
     NetUtil.asyncFetch(channel, (stream, result, request) => {
@@ -429,16 +483,18 @@ function fetchGitHub(url, headers = {}) {
           // No response at all (offline, DNS, ...).
         }
         if (!status) {
-          reject(new Error("Couldn't reach GitHub."));
+          reject(new Error(`Couldn't reach ${uri.host}.`));
           return;
         }
-        const size = Math.min(stream.available(), MAX_BYTES);
-        const text = size
-          ? NetUtil.readInputStreamToString(stream, size, { charset: "UTF-8" })
-          : "";
+        let text = "";
+        if (status < 300 || status >= 400) {
+          const size = Math.min(stream.available(), MAX_BYTES);
+          text = size ? NetUtil.readInputStreamToString(stream, size, { charset: "UTF-8" }) : "";
+        }
+        // A redirect not followed (Jira) comes back as its 3xx status.
         resolve({ status, url: http.URI.spec, text });
       } catch (e) {
-        reject(new Error("Couldn't read GitHub's reply."));
+        reject(new Error(`Couldn't read ${uri.host}'s reply.`));
       }
     });
   });
@@ -1760,11 +1816,16 @@ class WindowDecorator {
       g.toggleAttribute("zs-parent", hasChildren);
 
       const live = liveFolders.get(key);
-      g.toggleAttribute("zs-live", live !== undefined);
+      if (live) {
+        setAttr(g, "zs-live", live.source);
+      } else {
+        g.removeAttribute("zs-live");
+      }
       g.toggleAttribute("zs-github", segs.at(-1)?.toLowerCase() === "github");
-      g.toggleAttribute("zs-live-error", !!live);
+      g.toggleAttribute("zs-jira", segs.at(-1)?.toLowerCase() === "jira");
+      g.toggleAttribute("zs-live-error", !!live?.error);
 
-      // A custom icon replaces the folder (or GitHub) icon, by setting the
+      // A custom icon replaces the folder (or GitHub or Jira) icon, by setting the
       // same variables theme.css draws it from. Live folders keep the pull
       // request icon, which shows when a refresh fails.
       const icon = live === undefined ? folderIcons.get(key) : undefined;
@@ -1852,6 +1913,7 @@ class WindowDecorator {
       g.removeAttribute("zs-live");
       g.removeAttribute("zs-live-error");
       g.removeAttribute("zs-github");
+      g.removeAttribute("zs-jira");
       g.style.removeProperty("--zs-depth");
       g.style.removeProperty("--zs-folder-icon-open");
       g.style.removeProperty("--zs-folder-icon-closed");
@@ -1864,7 +1926,7 @@ class WindowDecorator {
 }
 
 const decorators = new Map();
-// Live folders: path key -> last error ("" if fine).
+// Live folders: path key -> { source: "github" | "jira", error: last error or "" }.
 let liveFolders = new Map();
 // Custom folder icons: path key -> SVG data: URI.
 let folderIcons = new Map();
@@ -2165,8 +2227,8 @@ this.nestedFolders = class extends ExtensionAPI {
         async init() {
           start(extension);
         },
-        fetchGitHub(url, headers) {
-          return fetchGitHub(url, headers);
+        fetchSignedIn(url, headers) {
+          return fetchSignedIn(url, headers);
         },
         checkLocalUpdate(path) {
           return checkLocalUpdate(extension, path);
@@ -2205,7 +2267,16 @@ this.nestedFolders = class extends ExtensionAPI {
         },
         async setLiveFolders(folders) {
           liveFolders = new Map(
-            folders.map(f => [keyOf(splitPath(f.path)), f.error || ""])
+            folders.map(f => [
+              keyOf(splitPath(f.path)),
+              { source: f.source === "jira" ? "jira" : "github", error: f.error || "" },
+            ])
+          );
+          // Only a bare host name: no scheme, path, port or user.
+          jiraHosts = new Set(
+            folders
+              .filter(f => f.source === "jira" && /^[a-z0-9.-]+$/i.test(f.host || ""))
+              .map(f => f.host.toLowerCase())
           );
           for (const decorator of decorators.values()) {
             decorator.schedule();
