@@ -12,7 +12,81 @@
 name: Release
 
 on:
+  push:# Builds and publishes a release when you push a version tag.
+#
+#   1. Set "version" in manifest.json, for example 0.7.0, and commit it.
+#   2. git tag v0.7.0 && git push origin v0.7.0
+#
+# The workflow builds the package with this repository's update address
+# (build.sh release, with GITHUB_REPO set), then creates the GitHub release
+# with the .xpi and updates.json attached. Everyone who installed a build
+# from these releases gets the new version from Firefox within about a day.
+#
+# The repository must be public: Firefox fetches updates without signing in.
+name: Release
+
+on:
   push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # to create the release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches manifest.json
+        run: |
+          version="$(python3 -c 'import json; print(json.load(open("manifest.json"))["version"])')"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match version $version in manifest.json. Set the version, commit, and tag that commit v$version."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Warn if Firefox can't reach the updates
+        if: github.event.repository.private
+        run: echo "::warning::This repository is private, so Firefox can't download updates from it. Make it public for automatic updates to work."
+
+      - name: Build
+        run: GITHUB_REPO="$GITHUB_REPOSITORY" bash build.sh release
+
+      - name: Check the package
+        run: |
+          xpi="dist/release/nested-folders-$VERSION.xpi"
+          unzip -p "$xpi" manifest.json | python3 -c '
+          import json, os, sys
+          m = json.load(sys.stdin)
+          want = "https://github.com/%s/releases/latest/download/updates.json" % os.environ["GITHUB_REPOSITORY"]
+          got = m["browser_specific_settings"]["gecko"].get("update_url")
+          assert m["version"] == os.environ["VERSION"], m["version"]
+          assert got == want, got
+          '
+          if unzip -l "$xpi" | grep -q build-info.json; then
+            echo "::error::The package contains build-info.json, which is only for local builds."
+            exit 1
+          fi
+          python3 -m json.tool dist/release/updates.json > /dev/null
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=("dist/release/nested-folders-$VERSION.xpi" dist/release/updates.json)
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # A release for this tag was already made on github.com: add the
+            # files to it, replacing any with the same names.
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+              --title "Nested Folders $VERSION" \
+              --generate-notes \
+              --verify-tag
+          fi
+
     tags: ["v*"]
 
 permissions:
