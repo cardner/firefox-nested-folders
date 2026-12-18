@@ -1,0 +1,3 @@
+# Built packages. Local builds also record this computer's file path.
+dist/
+.DS_Store
