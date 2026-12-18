@@ -360,6 +360,7 @@ browser.storage.onChanged.addListener((changes, area) => {
   await startFolderIcons(); // folder-icons.js
   await startLiveFolders(); // live.js
   await startCalendar(); // calendar.js
+  await startFolderSync(); // sync.js
   await scheduleAllWindows();
   // Firefox may show the placeholders again while it finishes installing an
   // update of this add-on; hide them again once it's done.

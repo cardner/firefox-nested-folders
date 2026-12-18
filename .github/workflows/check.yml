@@ -1,0 +1,58 @@
+# Checks every pull request, and every push to main, with tools/check.mjs:
+# that everything parses, that the files the add-on loads exist, that the
+# experiment's schema matches parent.js, and that the release package builds
+# with all its files. Run the same checks yourself with:
+#
+#   node tools/check.mjs && bash build.sh release && node tools/check.mjs --package
+#
+# To stop a failing pull request from being merged, require the "check" job in
+# the repository's Settings → Rules (or Branches) on GitHub.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the whole history, to compare the version with the base branch
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the source
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            # A pull request: also warn if add-on files changed without a new version.
+            node tools/check.mjs --base "origin/$BASE_REF"
+          else
+            node tools/check.mjs
+          fi
+
+      - name: Build the release package
+        run: bash build.sh release
+
+      - name: Check the package
+        run: node tools/check.mjs --package
+
+      # Mozilla's add-on linter. It also complains about things this add-on
+      # does on purpose (the privileged experiment), so it never fails the
+      # check: read its output for anything new.
+      - name: Lint with web-ext (advice only)
+        continue-on-error: true
+        run: |
+          version="$(node -p 'require("./manifest.json").version')"
+          mkdir -p dist/lint
+          unzip -q -o "dist/release/nested-folders-$version.xpi" -d dist/lint
+          npx --yes web-ext@8 lint --source-dir dist/lint --self-hosted

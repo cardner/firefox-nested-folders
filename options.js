@@ -288,6 +288,75 @@ browser.storage.onChanged.addListener((changes, area) => {
 });
 showCalendar();
 
+/* ---- Sync ---------------------------------------------------------------
+   Saved with the others as options.syncFolders (only on this device);
+   turning it on asks for the bookmarks permission first, straight from the
+   click. sync.js does the rest and reports in storage.local as
+   folderSyncStatus. */
+
+const BOOKMARKS_PERMISSION = { permissions: ["bookmarks"] };
+const syncBox = document.getElementById("syncFolders");
+const syncStatusEl = document.getElementById("sync-status");
+
+async function saveSyncOption(on) {
+  const { options = {} } = await browser.storage.local.get("options");
+  await browser.storage.local.set({ options: { ...options, syncFolders: on } });
+}
+
+syncBox.addEventListener("change", () => {
+  if (syncBox.checked) {
+    browser.permissions.request(BOOKMARKS_PERMISSION).then(async granted => {
+      syncBox.checked = granted;
+      await saveSyncOption(granted);
+    });
+  } else {
+    saveSyncOption(false);
+  }
+});
+
+async function showSync() {
+  const { options = {}, folderSyncStatus: status } = await browser.storage.local.get(["options", "folderSyncStatus"]);
+  const on = !!options.syncFolders && (await browser.permissions.contains(BOOKMARKS_PERMISSION));
+  syncBox.checked = on;
+  syncStatusEl.hidden = !on;
+  if (!on) {
+    return;
+  }
+  const setup = await browser.nestedFolders.getSetup().catch(() => ({}));
+  let text;
+  if (setup.syncSignedIn === false) {
+    text = "This Firefox isn't signed in to Firefox Sync, so folders are only saved to bookmarks here.";
+  } else if (setup.syncBookmarks === false) {
+    text = "Bookmarks are turned off in Firefox's Sync settings, so folders won't reach your other devices.";
+  } else if (status?.state === "error") {
+    text = `Something went wrong: ${status.message}`;
+  } else if (status?.state === "ok") {
+    const at = new Date(status.at).toLocaleTimeString(undefined, { timeStyle: "short" });
+    const n = status.tabs === 1 ? "1 tab" : `${status.tabs} tabs`;
+    text = `Working: ${n} in folders, last checked at ${at}.`;
+    if (setup.syncAddons === false) {
+      text += " Add-ons are off in Firefox's Sync settings, so colours, icons and settings stay on this device.";
+    }
+    if (status.note) {
+      text += ` ${status.note}`;
+    }
+  } else {
+    text = "Starting…";
+  }
+  syncStatusEl.textContent = text;
+}
+
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (changes.folderSyncStatus || changes.options)) {
+    showSync();
+  }
+  // Settings can change from another device while this page is open.
+  if (area === "local" && changes.options) {
+    loadOptions();
+  }
+});
+showSync();
+
 browser.runtime.getPlatformInfo().then(({ os }) => {
   if (os !== "mac") {
     for (const el of document.querySelectorAll(".close-key")) el.textContent = "Ctrl+W";
