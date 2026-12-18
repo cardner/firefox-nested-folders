@@ -12,20 +12,6 @@
 name: Release
 
 on:
-  push:# Builds and publishes a release when you push a version tag.
-#
-#   1. Set "version" in manifest.json, for example 0.7.0, and commit it.
-#   2. git tag v0.7.0 && git push origin v0.7.0
-#
-# The workflow builds the package with this repository's update address
-# (build.sh release, with GITHUB_REPO set), then creates the GitHub release
-# with the .xpi and updates.json attached. Everyone who installed a build
-# from these releases gets the new version from Firefox within about a day.
-#
-# The repository must be public: Firefox fetches updates without signing in.
-name: Release
-
-on:
   push:
     tags: ["v*"]
 
