@@ -28,7 +28,7 @@
 # v0.6.0 and it builds the release and publishes both files.
 set -e
 cd "$(dirname "$0")"
-FILES=(manifest.json icons.js background.js folder-icons.js live.js calendar.js calendar-content.js update.js options.html options.js options.css setup.html setup.js folder.html folder.js theme.css experiment)
+FILES=(manifest.json icons.js background.js folder-icons.js live.js calendar.js calendar-content.js sync.js update.js options.html options.js options.css setup.html setup.js folder.html folder.js theme.css experiment)
 mode="${1:-dev}"
 
 stage="$(mktemp -d)"

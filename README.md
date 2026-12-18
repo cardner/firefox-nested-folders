@@ -10,6 +10,7 @@ Arc- and Zen-style folders for Firefox's own vertical tabs:
 - **Live GitHub folders** that fill themselves with your open pull requests.
 - **Upcoming meetings from Google Calendar** under your pinned tabs, with a
   **Join** button that opens Zoom in its app.
+- **Folders on all your devices,** through Firefox Sync.
 - **A Zen-style look:** a floating, rounded page, folder icons and smooth
   open-and-close animations. It works with Firefox themes: a theme's colours
   and header image show behind the folders and tabs.
@@ -205,6 +206,52 @@ current.
 - **Renaming:** rename a live folder in the settings, not in Firefox's group
   editor.
 
+### Syncing folders between devices
+
+Firefox Sync doesn't sync open tabs or tab groups: other devices only list
+them. So the add-on keeps your folders in a bookmark folder, which Sync
+carries everywhere.
+
+**To set it up:**
+
+1. On each device, sign in to the same Firefox account. In Firefox's settings,
+   under **Sync**, make sure **Bookmarks** and **Add-ons** are ticked.
+2. On one device, open the add-on's settings and tick **Sync folders between
+   devices with Firefox Sync** under **Sync**. Firefox asks for access to your
+   bookmarks.
+3. Give Sync a minute (or choose **Sync Now** from your account menu), then do
+   the same on your other devices. Their folders merge with the first one's:
+   the same page in the same folder counts once.
+
+**What syncs:**
+
+- Folders and subfolders, the tabs in them and their order, each tab's name
+  and original page.
+- Folder colours, folder icons and the settings on the settings page, if
+  **Add-ons** is ticked in Sync.
+- Tabs from another device open unloaded in their folder, so they cost almost
+  nothing until you click them.
+
+**What stays on each device:** live folders (each device makes its own),
+which folders are open, pages a tab has browsed to since it was saved, and
+pinned and loose tabs. Meetings and the sync setting itself are also set per
+device.
+
+**How it behaves:**
+
+- Closing a folder tab, or taking it out of its folder, removes it on your
+  other devices. Closing a whole window doesn't: its folders open again in
+  another window, so you can't lose them by closing a window.
+- If another device removes the tab you're looking at, it's taken out of its
+  folder here instead of closed.
+- If the **Nested Folders** bookmark folder is deleted, or most of it vanishes
+  at once, the add-on rebuilds it from your folders rather than closing tabs.
+- You can also look at your folders in the Library window (**Bookmarks →
+  Manage Bookmarks**, under **Other Bookmarks**). Edits made there apply to
+  your folders, like edits from another device.
+- Turning sync off leaves the bookmarks where they are. Turning it on again
+  matches tabs to them by folder and page.
+
 ## Updating
 
 How you get updates depends on how the add-on was shared with you:
@@ -227,8 +274,13 @@ The **Updates** section of the add-on's settings says which kind you have.
   itself, and meetings are kept only until they end.
 - **Update checks:** if your copy has automatic updates, Firefox also checks
   the release page for a newer version.
-- **Nothing else leaves your computer.** Folder names, tab names and settings
-  stay in your Firefox profile.
+- **Folder sync uses only Firefox Sync.** With it on, folder names, tab names
+  and addresses are saved as bookmarks, and colours, icons and settings in the
+  add-on's synced storage. Firefox Sync encrypts both before they leave your
+  computer. The add-on reads and changes only its own **Nested Folders**
+  bookmark folder.
+- **Nothing else leaves your computer.** Without sync, folder names, tab names
+  and settings stay in your Firefox profile.
 - **Why it needs full access:** the part that changes the sidebar runs with
   full access to the browser. That's why it's unsigned and needs the
   experiments setting. The code is all in this folder:
@@ -260,6 +312,11 @@ The **Updates** section of the add-on's settings says which kind you have.
   `userChrome.css` from an earlier version of this look in your profile's
   `chrome` folder. Delete it and restart Firefox. To find the profile folder,
   open `about:support` and look under **Profile Folder**.
+- **Folders don't reach my other device.** Check the **Sync** status on the
+  settings page on both devices. Each must be signed in to the same Firefox
+  account with **Bookmarks** ticked, and have sync turned on in the add-on.
+  Firefox Sync runs every few minutes; **Sync Now** in the account menu runs it
+  at once.
 - **A live folder's icon is red.** Sign in to github.com in this browser, then
   press **Refresh now** in the settings.
 - **It stopped working after a Firefox update.** The add-on uses parts of
@@ -389,6 +446,10 @@ pages. Rebuild to see a change.
 - `tools/calendar-probe/`: a separate test add-on that records what Google
   Calendar's notifications contain, for checking after a Google change. Build
   it by zipping the folder's files into an `.xpi`.
+- `sync.js`: folder sync. It mirrors folders into the **Nested Folders**
+  bookmark folder and back, comparing both with what they last agreed on to
+  tell which side changed, and syncs colours, icons and settings through
+  `storage.sync`.
 - `update.js`: for builds made on your own computer, installs new builds from
   `dist/`. It also opens the setup page after a first install.
 - `experiment/parent.js` and `experiment/schema.json`: the privileged part.
@@ -402,6 +463,9 @@ pages. Rebuild to see a change.
     setting `extensions.nestedFolders.options`, so the right look shows at
     startup. Removing the add-on clears it.
   - Makes the signed-in request to github.com.
+  - For folder sync: reads and sets tabs' names and original pages, and
+    creates the **Nested Folders** bookmark folder with a fixed id, so every
+    device shares one.
   - Turns on vertical tabs when you click the setup page's button.
 
   This is the part most likely to need fixing after a Firefox update.

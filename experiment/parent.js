@@ -446,6 +446,40 @@ function fetchGitHub(url, headers = {}) {
 
 /* ---- Tabs inside folders: names, original pages, and Cmd+W -------------- */
 
+// Listeners for onTabInfoChanged (sync.js): told when a folder tab's custom
+// name or original page changes, so the change can be synced.
+const tabInfoListeners = new Set();
+const extensionCommon = () =>
+  typeof ExtensionCommon !== "undefined"
+    ? ExtensionCommon
+    : ChromeUtils.importESModule("resource://gre/modules/ExtensionCommon.sys.mjs").ExtensionCommon;
+function notifyTabInfo() {
+  for (const fire of tabInfoListeners) {
+    fire.async();
+  }
+}
+
+// The bookmark folder that folders are synced through (sync.js). It has a
+// fixed id, so every device that turns sync on creates the same folder and
+// Firefox Sync merges them instead of making copies.
+const SYNC_ROOT_GUID = "nfNestedRoot";
+const SYNC_ROOT_TITLE = "Nested Folders";
+
+async function ensureSyncRoot() {
+  const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+  const found = await PlacesUtils.bookmarks.fetch(SYNC_ROOT_GUID);
+  if (found) {
+    return { guid: found.guid, created: false };
+  }
+  const made = await PlacesUtils.bookmarks.insert({
+    guid: SYNC_ROOT_GUID,
+    parentGuid: PlacesUtils.bookmarks.unfiledGuid,
+    type: PlacesUtils.bookmarks.TYPE_FOLDER,
+    title: SYNC_ROOT_TITLE,
+  });
+  return { guid: made.guid, created: true };
+}
+
 function tabURL(tab) {
   try {
     // Works for unloaded tabs too: Firefox keeps their address.
@@ -569,6 +603,7 @@ const DEFAULT_OPTIONS = {
   followTheme: true, // with a Firefox theme on, use its colours instead of Zen's grey
   jumpToFolderTab: true, // opening a page that's saved in a folder goes to that tab
   calendarMeetings: false, // show upcoming Google Calendar meetings under the pinned tabs
+  syncFolders: false, // sync folders through bookmarks (sync.js); nothing to do here
 };
 // "normal" leaves the duration to theme.css (--nf-fold-duration).
 const FOLD_SPEEDS = { off: "0ms", fast: "220ms", slow: "600ms" };
@@ -636,8 +671,9 @@ class TabPages {
         if (this.tentative.has(tab) && isRealPage(location.spec)) {
           this.tentative.delete(tab);
           const origin = this.origin(tab);
-          if (origin && hostOf(origin) === hostOf(location.spec)) {
+          if (origin && hostOf(origin) === hostOf(location.spec) && origin !== location.spec) {
             this.ss.setCustomTabValue(tab, ORIGIN_KEY, location.spec);
+            notifyTabInfo();
           }
         }
         decorator.schedule();
@@ -684,6 +720,7 @@ class TabPages {
         if (!tab.linkedPanel) {
           this.tentative.add(tab);
         }
+        notifyTabInfo();
       }
       // Origins are still recorded with tracking off, so turning it back on
       // picks up where it left off.
@@ -808,6 +845,7 @@ class TabPages {
         this.ss.deleteCustomTabValue(tab, TITLE_KEY);
       }
       this.decorator.schedule();
+      notifyTabInfo();
     };
 
     // Keep the tab strip from treating typing and clicks in the box as tab
@@ -878,7 +916,26 @@ class TabPages {
       this.tentative.delete(tab);
       this.ss.setCustomTabValue(tab, ORIGIN_KEY, url);
       this.decorator.schedule();
+      notifyTabInfo();
     }
+  }
+
+  // From sync.js: another device renamed this tab or changed its original page.
+  setInfo(tab, info) {
+    if (typeof info.origin === "string" && info.origin) {
+      this.tentative.delete(tab);
+      this.ss.setCustomTabValue(tab, ORIGIN_KEY, info.origin);
+    }
+    if (typeof info.title === "string") {
+      if (info.title) {
+        this.ss.setCustomTabValue(tab, TITLE_KEY, info.title);
+      } else {
+        try {
+          this.ss.deleteCustomTabValue(tab, TITLE_KEY);
+        } catch (e) {}
+      }
+    }
+    this.decorator.schedule();
   }
 
   /* -- Right-click menu items -- */
@@ -2118,6 +2175,11 @@ this.nestedFolders = class extends ExtensionAPI {
           return {
             verticalTabs: SETUP.verticalTabs.check(),
             firefoxVersion: Services.appinfo.version,
+            // For the folder sync setting: is this Firefox signed in to Sync,
+            // and are bookmarks and add-ons (which carries storage.sync) on?
+            syncSignedIn: !!Services.prefs.getStringPref("services.sync.username", ""),
+            syncBookmarks: Services.prefs.getBoolPref("services.sync.engine.bookmarks", true),
+            syncAddons: Services.prefs.getBoolPref("services.sync.engine.addons", true),
           };
         },
         async setMeetings(list, status) {
@@ -2149,6 +2211,40 @@ this.nestedFolders = class extends ExtensionAPI {
             decorator.schedule();
           }
         },
+        async getTabInfo(tabIds) {
+          const out = [];
+          for (const id of tabIds) {
+            const tab = extension.tabManager.get(id, null)?.nativeTab;
+            const pages = tab && decorators.get(tab.ownerDocument?.defaultView)?.pages;
+            if (!pages) {
+              continue;
+            }
+            out.push({ tabId: id, origin: pages.origin(tab), title: pages.customTitle(tab) });
+          }
+          return out;
+        },
+        async setTabInfo(tabId, info) {
+          const tab = extension.tabManager.get(tabId, null)?.nativeTab;
+          const pages = tab && decorators.get(tab.ownerDocument?.defaultView)?.pages;
+          pages?.setInfo(tab, info || {});
+        },
+        async ensureSyncRoot() {
+          return ensureSyncRoot();
+        },
+        async whenSessionRestored() {
+          // Every browser window has SessionStore; its module path has moved
+          // between Firefox versions.
+          const win = Services.wm.getMostRecentWindow("navigator:browser");
+          await win?.SessionStore?.promiseAllWindowsRestored;
+        },
+        onTabInfoChanged: new (extensionCommon().EventManager)({
+          context,
+          name: "nestedFolders.onTabInfoChanged",
+          register: fire => {
+            tabInfoListeners.add(fire);
+            return () => tabInfoListeners.delete(fire);
+          },
+        }).api(),
         async hideTabs(tabIds) {
           for (const id of tabIds) {
             const tab = extension.tabManager.get(id, null)?.nativeTab;

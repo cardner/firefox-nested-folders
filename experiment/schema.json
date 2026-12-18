@@ -84,7 +84,7 @@
         "name": "getSetup",
         "type": "function",
         "async": true,
-        "description": "Report whether the Firefox settings this add-on needs are on. Resolves to {verticalTabs, firefoxVersion}.",
+        "description": "Report whether the Firefox settings this add-on needs are on, and the state of Firefox Sync. Resolves to {verticalTabs, firefoxVersion, syncSignedIn, syncBookmarks, syncAddons}.",
         "parameters": []
       },
       {
@@ -106,7 +106,7 @@
         "name": "setOptions",
         "type": "function",
         "async": true,
-        "description": "Apply the settings page's options: closeCollapses, theme, foldSpeed, trackOrigin, followTheme and jumpToFolderTab.",
+        "description": "Apply the settings page's options: closeCollapses, theme, foldSpeed, trackOrigin, followTheme, jumpToFolderTab, calendarMeetings and syncFolders.",
         "parameters": [
           {
             "name": "options",
@@ -161,6 +161,62 @@
             "type": "string"
           }
         ]
+      },
+      {
+        "name": "getTabInfo",
+        "type": "function",
+        "async": true,
+        "description": "For each tab, its custom name and original page (the folder-tab details kept by the session store): a list of {tabId, origin, title}.",
+        "parameters": [
+          {
+            "name": "tabIds",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      {
+        "name": "setTabInfo",
+        "type": "function",
+        "async": true,
+        "description": "Set a folder tab's original page (origin) and/or custom name (title; empty removes it), when another device changed them.",
+        "parameters": [
+          {
+            "name": "tabId",
+            "type": "integer"
+          },
+          {
+            "name": "info",
+            "type": "object",
+            "additionalProperties": {
+              "type": "any"
+            }
+          }
+        ]
+      },
+      {
+        "name": "ensureSyncRoot",
+        "type": "function",
+        "async": true,
+        "description": "Make sure the \"Nested Folders\" bookmark folder used for syncing exists, with its fixed id. Resolves to {guid, created}.",
+        "parameters": []
+      },
+      {
+        "name": "whenSessionRestored",
+        "type": "function",
+        "async": true,
+        "description": "Resolve once Firefox has restored the previous session's windows and tabs.",
+        "parameters": []
+      }
+    ],
+    "events": [
+      {
+        "name": "onTabInfoChanged",
+        "type": "function",
+        "description": "A folder tab's custom name or original page changed.",
+        "parameters": []
       }
     ]
   }
