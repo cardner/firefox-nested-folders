@@ -1,0 +1,42 @@
+{
+  "manifest_version": 2,
+  "name": "Nested Folders calendar probe",
+  "version": "0.2",
+  "description": "A short test: records what Google Calendar's notifications contain, to see whether Nested Folders can show a Join button. Remove it when the test is done.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "calendar-probe@nested-folders.local",
+      "strict_min_version": "139.0"
+    }
+  },
+  "permissions": [
+    "storage"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://calendar.google.com/*"
+      ],
+      "js": [
+        "probe.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "options_ui": {
+    "page": "results.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "browser_action": {
+    "default_title": "Calendar probe results",
+    "default_icon": "icon.svg"
+  },
+  "icons": {
+    "48": "icon.svg"
+  }
+}

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<title>Set up Nested Folders</title>
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Set up Nested Folders</h1>
+    <p class="lede">Folders and the look need Firefox's vertical tabs. The button below changes only that setting, and you can switch back in Firefox's settings any time.</p>
+  </header>
+
+  <ol class="steps">
+    <li class="step" data-item="verticalTabs">
+      <div class="step-text">
+        <h2>Vertical tabs</h2>
+        <p>Folders live in the tab sidebar. This turns on Firefox's own vertical tabs, the same as Settings › General › Browser Layout › Vertical tabs.</p>
+      </div>
+      <div class="step-action">
+        <span class="badge" aria-live="polite"></span>
+        <button type="button" class="turn-on">Turn on</button>
+      </div>
+    </li>
+  </ol>
+  <p class="status" id="setup-status" aria-live="polite"></p>
+
+  <section class="guide">
+    <h2>Using folders</h2>
+    <dl>
+      <dt>Make a folder</dt>
+      <dd>Right-click a tab and choose <b>Add Tab to New Group</b>. Each tab group is a folder.</dd>
+      <dt>Put a folder inside another</dt>
+      <dd>Name it like a path: <code>Work / Design</code> makes a folder <b>Design</b> inside <b>Work</b>. Go as deep as you like: <code>Work / Design / Icons</code>. Folders stay above your loose tabs.</dd>
+      <dt>Open and close a folder</dt>
+      <dd>Click its name or its folder icon. <kbd>⌘W</kbd> (<kbd>Ctrl+W</kbd> on Windows and Linux) on a tab in a folder closes the folder instead of the tab.</dd>
+      <dt>Rename a tab in a folder</dt>
+      <dd>Double-click its title, or right-click it and choose <b>Rename Tab…</b>. Clear the name to go back to the page's own title.</dd>
+      <dt>Get back to where a tab started</dt>
+      <dd>When you browse away from a folder tab's first page, a faint <b>/</b> appears before its title. Click the tab's icon to go back. To keep the new page instead, right-click and choose <b>Make This the Original Page</b>.</dd>
+      <dt>Live GitHub folders</dt>
+      <dd>A folder that fills itself with your open pull requests, using this browser's GitHub sign-in. You start with one, <code>GitHub / Pull Requests</code>. Change it, add more, or remove it in <a href="options.html">Nested Folders settings</a>.</dd>
+    </dl>
+  </section>
+
+  <p class="hint">You can open this page again from <a href="options.html">Nested Folders settings</a>.</p>
+</main>
+<script src="setup.js"></script>
+</body>
+</html>

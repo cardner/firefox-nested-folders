@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Calendar probe results</title>
+  <style>
+    :root { color-scheme: light dark; font: 14px/1.5 system-ui, sans-serif; }
+    body { max-width: 780px; margin: 32px auto; padding: 0 20px; }
+    h1 { font-size: 22px; }
+    ol li { margin-bottom: 6px; }
+    pre { background: light-dark(#f2f2f5, #26262b); padding: 14px; border-radius: 8px; white-space: pre-wrap; word-break: break-word; max-height: 60vh; overflow: auto; }
+    button { font: inherit; padding: 6px 14px; margin-right: 8px; }
+    .muted { opacity: 0.7; }
+  </style>
+</head>
+<body>
+  <h1>Calendar probe</h1>
+  <p>To come back to this page later, click the puzzle-piece <b>Extensions</b> button in the toolbar, then <b>Nested Folders calendar probe</b>.</p>
+  <p>This add-on records what Google Calendar's notifications contain. Zoom and Meet links, meeting IDs and passcodes are masked before anything is saved, and nothing leaves this computer.</p>
+  <ol>
+    <li>Open Google Calendar in a tab (your pinned one is fine) and reload it once, so the probe is running there.</li>
+    <li>In Calendar's settings, under <b>Notification settings</b>, choose <b>Desktop notifications</b>, and allow notifications when Firefox asks.</li>
+    <li>Create a test event that starts in 2–3 minutes, with a Zoom link (or copy one into it), and a notification at the start time.</li>
+    <li>Wait for the notification, then come back here and press <b>Refresh</b>.</li>
+  </ol>
+  <p>
+    <button id="refresh">Refresh</button>
+    <button id="copy">Copy results</button>
+    <button id="clear">Clear</button>
+    <span id="note" class="muted"></span>
+  </p>
+  <pre id="out">Nothing recorded yet.</pre>
+  <script src="results.js"></script>
+</body>
+</html>

@@ -1,0 +1,299 @@
+/* ==========================================================================
+   Zen-style vertical tabs for Firefox Developer Edition
+   Matches Zen 1.24 defaults (no mods, no workspace colours).
+   Written against Firefox 163's own tab code.
+
+   The Nested Folders add-on loads this file into Firefox's main window, so
+   there's no userChrome.css to copy into the profile: edit this file, run
+   build.sh, and reinstall the add-on. It takes effect at once.
+
+   Needs: Settings > General > Browser Layout > Vertical tabs.
+   Works with Firefox themes: see "Firefox themes" below.
+   ========================================================================== */
+
+/* Only Firefox's main window; an add-on's stylesheet would otherwise reach
+   every page, web pages included. */
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+
+:root {
+  /* ---- Knobs ------------------------------------------------------------ */
+  --zs-gap: 8px;              /* space around the page (Zen: element separation) */
+  --zs-tab-radius: 8px;       /* tab roundness */
+  --zs-content-radius: 10px;  /* page roundness */
+  --zs-tab-height: 36px;
+  --zs-folder-indent: 14px;   /* how far tabs inside a folder are indented */
+  --zs-divider-space: 12px;   /* space above and below the line under your folders */
+  --zs-tab-text-opacity: 0.9; /* titles of tabs you're not on (Firefox uses 0.6; 1 = full strength) */
+  --nf-fold-duration: 380ms;  /* how long folders take to open and close */
+  --nf-fold-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Frame colour. Zen's untinted default is a neutral grey. To tint it like a
+     workspace colour, set --zs-tint and raise --zs-tint-amount (try 12%). */
+  --zs-tint: #7c6cf2;
+  --zs-tint-amount: 0%;
+  --zs-frame-base: light-dark(#ebebef, #1b1b1f);
+  --zs-frame-bg: color-mix(in srgb, var(--zs-tint) var(--zs-tint-amount), var(--zs-frame-base));
+  /* --zs-frame-bg: transparent; */  /* see-through sidebar on macOS */
+
+  /* Tab states (from Zen's defaults) */
+  --zs-tab-hover: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.06));
+  --zs-tab-selected: light-dark(rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.11));
+  --zs-tab-selected-shadow: light-dark(0 1px 2px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.35));
+  --zs-divider: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.08));
+  --zs-pinned-tile: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.055));
+  --zs-content-shadow: 0 0 0 1px light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.06)),
+                       0 2px 10px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.4));
+
+  /* Folder icons (open and closed), tinted with each group's colour below */
+  --zs-folder-icon-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.5 4A1.5 1.5 0 0 1 3 2.5h3.1l1.5 1.5H13A1.5 1.5 0 0 1 14.5 5.5V6H4.3a1.5 1.5 0 0 0-1.4 1L1.5 11.2V4Z'/%3E%3Cpath d='M4.3 7h10.6a.6.6 0 0 1 .6.8l-1.6 5a1.5 1.5 0 0 1-1.4 1H2.2a.6.6 0 0 1-.6-.8L3 7.9A1.3 1.3 0 0 1 4.3 7Z'/%3E%3C/svg%3E");
+  --zs-folder-icon-closed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.5 4A1.5 1.5 0 0 1 3 2.5h3.1l1.5 1.5H13A1.5 1.5 0 0 1 14.5 5.5v6.5A1.5 1.5 0 0 1 13 13.5H3A1.5 1.5 0 0 1 1.5 12V4Z'/%3E%3C/svg%3E");
+
+  /* Feed Firefox's own tab variables too */
+  --tab-border-radius: var(--zs-tab-radius) !important;
+  --tab-selected-bgcolor: var(--zs-tab-selected) !important;
+  --tab-hover-background-color: var(--zs-tab-hover) !important;
+  --tab-selected-shadow: var(--zs-tab-selected-shadow) !important;
+  --tab-outline-color: transparent !important;
+}
+
+/* ---- Firefox themes --------------------------------------------------------
+   With a theme on (Settings > Extensions & Themes), the theme's colours and
+   header image show through: this file only adds the shapes and spacing, and
+   tab states are drawn from the theme's own colours. The System, Light and
+   Dark themes keep the Zen grey above. To keep the Zen grey with every theme,
+   turn off "Use my Firefox theme's colours" in the add-on's settings, which
+   sets nf-own-colours on the window. */
+:root:is(:not([lwtheme]), [nf-own-colours]) {
+  --toolbar-bgcolor: var(--zs-frame-bg) !important;
+  --toolbar-field-border-color: transparent !important;
+}
+:root[lwtheme]:not([nf-own-colours]) {
+  /* Mixed from the text colour of whatever the tab sits on, so they work on
+     light and dark themes alike. */
+  --zs-tab-hover: color-mix(in srgb, currentColor 10%, transparent);
+  --zs-divider: color-mix(in srgb, currentColor 16%, transparent);
+  --zs-pinned-tile: color-mix(in srgb, currentColor 8%, transparent);
+  /* The theme's selected tab colour, or its toolbar colour if it has none */
+  --zs-tab-selected: var(--tab-background-color-selected, var(--toolbar-background-color));
+}
+
+/* ---- One continuous frame behind sidebar, toolbar and page --------------- */
+#main-window,
+#navigator-toolbox,
+#nav-bar,
+#TabsToolbar,
+#sidebar-container,
+sidebar-main,
+#sidebar-box,
+#browser,
+#tabbrowser-tabpanels {
+  border: none !important;
+  box-shadow: none !important;
+}
+/* Painted only without a Firefox theme; a theme paints its own frame. */
+:root:is(:not([lwtheme]), [nf-own-colours]):is(#main-window),
+:root:is(:not([lwtheme]), [nf-own-colours]) :is(#navigator-toolbox, #nav-bar, #TabsToolbar, #sidebar-container, sidebar-main, #sidebar-box, #browser, #tabbrowser-tabpanels) {
+  background: var(--zs-frame-bg) !important;
+  background-image: none !important;
+}
+#navigator-toolbox { border-bottom: none !important; }
+#nav-bar { border-top: none !important; }
+
+/* ---- Floating, rounded page --------------------------------------------- */
+#tabbrowser-tabbox {
+  margin: 0 var(--zs-gap) var(--zs-gap) 0 !important;
+  border-radius: var(--zs-content-radius) !important;
+  overflow: clip !important;
+  box-shadow: var(--zs-content-shadow) !important;
+  outline: none !important;
+}
+/* Sidebar on the right instead of the left */
+:root[sidebar-positionend] #tabbrowser-tabbox {
+  margin: 0 0 var(--zs-gap) var(--zs-gap) !important;
+}
+.browserStack, browser[type="content"] {
+  border-radius: var(--zs-content-radius) !important;
+}
+
+/* ---- Sidebar ------------------------------------------------------------- */
+sidebar-main {
+  padding-inline: 4px !important;
+}
+#vertical-tabs,
+#tabbrowser-tabs[orient="vertical"] {
+  border: none !important;
+}
+/* Soften the divider between pinned and regular tabs, like Zen's faint line */
+#vertical-pinned-tabs-splitter {
+  padding-inline: 8px !important;
+  opacity: 0.35 !important;
+}
+
+/* ---- Tabs ---------------------------------------------------------------- */
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab {
+  padding-block: 1px !important;
+  min-height: var(--zs-tab-height) !important;
+}
+#tabbrowser-tabs[orient="vertical"] .tab-background {
+  border-radius: var(--zs-tab-radius) !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  transition: background-color 0.12s ease, transform 0.1s ease !important;
+}
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:hover:not([selected]) .tab-background {
+  background: var(--zs-tab-hover) !important;
+}
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[selected] .tab-background,
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab[multiselected] .tab-background {
+  background: var(--zs-tab-selected) !important;
+  box-shadow: var(--zs-tab-selected-shadow) !important;
+}
+/* Zen's little press-in on click */
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:active .tab-background {
+  transform: scale(0.97);
+}
+#tabbrowser-tabs[orient="vertical"] .tab-label {
+  font-size: 12.5px !important;
+}
+/* Firefox fades the titles of tabs you're not on to 60%, which is hard to
+   read on the sidebar. Bring them closer to full strength. */
+#tabbrowser-tabs[orient="vertical"] .tab-label-container:not([selected], [multiselected]) {
+  opacity: var(--zs-tab-text-opacity) !important;
+}
+/* Close button only on hover */
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab:not(:hover) .tab-close-button {
+  visibility: hidden !important;
+}
+#tabbrowser-tabs[orient="vertical"] .tab-close-button {
+  border-radius: 6px !important;
+}
+
+/* ---- Pinned tabs as tiles (Zen "Essentials") -----------------------------
+   Firefox 163 already lays pinned tabs out in a grid; this makes the tiles
+   taller and rounder like Zen's. */
+#pinned-tabs-container[orient="vertical"] .tabbrowser-tab {
+  min-height: 44px !important;
+}
+#pinned-tabs-container[orient="vertical"] .tab-background {
+  border-radius: 10px !important;
+}
+#pinned-tabs-container[orient="vertical"] .tabbrowser-tab:not(:hover):not([selected], [multiselected]) .tab-background {
+  background: var(--zs-pinned-tile) !important;
+}
+#pinned-tabs-container[orient="vertical"] .tab-close-button {
+  display: none !important;
+}
+
+/* ---- Folders: Firefox tab groups styled like Zen folders ------------------
+   Applies to the expanded sidebar; the collapsed strip keeps Firefox's look.
+   Make one: right-click a tab > Add Tab to New Group. */
+
+/* The folder row, shaped like a tab */
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label-hover-highlight {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  block-size: var(--zs-tab-height) !important;
+  padding-inline: 10px !important;
+  border-radius: var(--zs-tab-radius) !important;
+  background: transparent !important;
+  transition: background-color 0.12s ease !important;
+}
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label-hover-highlight:hover {
+  background: var(--zs-tab-hover) !important;
+}
+/* Folder icon in the group's colour: open when expanded, closed when collapsed */
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label-hover-highlight::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background-color: var(--tab-group-background-color, var(--tab-group-color));
+  mask: var(--zs-folder-icon-open) center / contain no-repeat;
+}
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group[collapsed] .tab-group-label-hover-highlight::before {
+  mask-image: var(--zs-folder-icon-closed);
+}
+/* Folder name as plain text, like a tab title, instead of a coloured chip */
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label {
+  flex: 1 !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  text-align: start !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: inherit !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  /* Firefox only opens and closes a folder when the click lands on its name,
+     so stretch the name's box over the icon and the row's padding. The icon
+     stays visible underneath, and clicking it (or anywhere on the row) opens
+     or closes the folder. Icon 16px + gap 8px + padding 10px = 34px. */
+  position: relative !important;
+  margin: 0 -10px 0 -34px !important;
+  padding-inline: 34px 10px !important;
+  height: var(--zs-tab-height) !important;
+  line-height: var(--zs-tab-height) !important;
+}
+/* Highlight a collapsed folder when you drag a tab onto it */
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label-hover-highlight:has(> .tab-group-label[dragover-groupTarget]) {
+  background: color-mix(in srgb, var(--tab-group-background-color, var(--tab-group-color)) 22%, transparent) !important;
+}
+
+/* Tabs inside a folder: indented, without Firefox's coloured rail */
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group > .tabbrowser-tab,
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group > tab-split-view-wrapper {
+  margin-inline-start: var(--zs-folder-indent) !important;
+}
+#tabbrowser-tabs[orient="vertical"][expanded]:not([movingtab]) .tab-group-line {
+  display: none !important;
+}
+
+/* Opening and closing folders is animated by the Nested Folders add-on; set
+   its speed with --nf-fold-duration and --nf-fold-ease at the top of this file. */
+
+/* A faint line between your folders and the loose tabs below them, like Zen */
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group + :is(.tabbrowser-tab, tab-split-view-wrapper) {
+  margin-block-start: var(--zs-divider-space) !important;
+  border-block-start: 1px solid var(--zs-divider) !important;
+  /* The line is this tab's top edge; push the tab itself down off it. */
+  padding-block-start: calc(var(--zs-divider-space) + 1px) !important;
+}
+
+/* Optional: always show folders above loose tabs, wherever they sit in the
+   tab order. This only moves them on screen, so dragging tabs can animate in
+   odd places. Remove the comment markers around the rule to turn it on. */
+/*
+#tabbrowser-tabs[orient="vertical"] tab-group > * {
+  order: -1 !important;
+}
+*/
+
+/* ---- Toolbar and address bar --------------------------------------------- */
+.urlbar-background {
+  border-radius: var(--zs-tab-radius) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+#urlbar[focused] .urlbar-background,
+#urlbar[open] .urlbar-background {
+  box-shadow: var(--zs-content-shadow) !important;
+}
+/* A Firefox theme keeps its own address bar colours. */
+:root:is(:not([lwtheme]), [nf-own-colours]) .urlbar-background {
+  background: light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.07)) !important;
+}
+:root:is(:not([lwtheme]), [nf-own-colours]) :is(#urlbar[focused], #urlbar[open]) .urlbar-background {
+  background: light-dark(#fff, #2a2a2e) !important;
+}
+#nav-bar toolbarbutton .toolbarbutton-icon,
+#nav-bar toolbarbutton .toolbarbutton-badge-stack {
+  border-radius: 6px !important;
+}
+
+} /* @-moz-document */

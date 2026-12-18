@@ -1,0 +1,57 @@
+{
+  "manifest_version": 2,
+  "name": "Nested Folders",
+  "version": "0.10.0",
+  "description": "Nested and live folders for Firefox's built-in vertical tabs. Name a tab group \"Parent / Child\" to nest it; live folders fill themselves with your GitHub pull requests.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "nested-folders@local",
+      "strict_min_version": "139.0"
+    }
+  },
+  "permissions": [
+    "tabs",
+    "tabGroups",
+    "menus",
+    "storage",
+    "alarms",
+    "sessions"
+  ],
+  "optional_permissions": [
+    "https://calendar.google.com/*"
+  ],
+  "background": {
+    "scripts": [
+      "icons.js",
+      "background.js",
+      "folder-icons.js",
+      "live.js",
+      "calendar.js",
+      "update.js"
+    ],
+    "persistent": true
+  },
+  "experiment_apis": {
+    "nestedFolders": {
+      "schema": "experiment/schema.json",
+      "parent": {
+        "scopes": [
+          "addon_parent"
+        ],
+        "script": "experiment/parent.js",
+        "paths": [
+          [
+            "nestedFolders"
+          ]
+        ],
+        "events": [
+          "startup"
+        ]
+      }
+    }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
+}

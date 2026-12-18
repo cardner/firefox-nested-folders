@@ -1,0 +1,167 @@
+[
+  {
+    "namespace": "nestedFolders",
+    "functions": [
+      {
+        "name": "init",
+        "type": "function",
+        "async": true,
+        "description": "Start decorating every browser window. Safe to call more than once.",
+        "parameters": []
+      },
+      {
+        "name": "hideTabs",
+        "type": "function",
+        "async": true,
+        "description": "Hide placeholder tabs without the tab-hiding warning that tabs.hide shows.",
+        "parameters": [
+          {
+            "name": "tabIds",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      {
+        "name": "setLiveFolders",
+        "type": "function",
+        "async": true,
+        "description": "Mark which folders are live, and which of them failed their last refresh.",
+        "parameters": [
+          {
+            "name": "folders",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string",
+                  "optional": true
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "fetchGitHub",
+        "type": "function",
+        "async": true,
+        "description": "GET an https://github.com/ URL with the browser's GitHub sign-in. Resolves to {status, url, text}.",
+        "parameters": [
+          {
+            "name": "url",
+            "type": "string"
+          },
+          {
+            "name": "headers",
+            "type": "object",
+            "optional": true,
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      {
+        "name": "checkLocalUpdate",
+        "type": "function",
+        "async": true,
+        "description": "Look at a built copy of this add-on on disk and, if it is this add-on and a newer version, install it. Resolves to {status, version?, message?}.",
+        "parameters": [
+          {
+            "name": "path",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "name": "getSetup",
+        "type": "function",
+        "async": true,
+        "description": "Report whether the Firefox settings this add-on needs are on. Resolves to {verticalTabs, firefoxVersion}.",
+        "parameters": []
+      },
+      {
+        "name": "applySetup",
+        "type": "function",
+        "async": true,
+        "description": "Change one of the Firefox settings this add-on needs, when the user asks to.",
+        "parameters": [
+          {
+            "name": "item",
+            "type": "string",
+            "enum": [
+              "verticalTabs"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "setOptions",
+        "type": "function",
+        "async": true,
+        "description": "Apply the settings page's options: closeCollapses, theme, foldSpeed, trackOrigin, followTheme and jumpToFolderTab.",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "object",
+            "additionalProperties": {
+              "type": "any"
+            }
+          }
+        ]
+      },
+      {
+        "name": "setFolderIcons",
+        "type": "function",
+        "async": true,
+        "description": "Set each folder's custom icon: a list of {path, icon}, where icon is an SVG data: URI.",
+        "parameters": [
+          {
+            "name": "icons",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "setMeetings",
+        "type": "function",
+        "async": true,
+        "description": "Show upcoming Google Calendar meetings under the pinned tabs: a list of {id, title, start, end, joinKind, joinUrl, session}, and whether the Calendar tab can still send reminders (ok, starting, paused, signed-out or empty).",
+        "parameters": [
+          {
+            "name": "meetings",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "any"
+              }
+            }
+          },
+          {
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    ]
+  }
+]

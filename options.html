@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<title>Nested Folders settings</title>
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<main>
+  <header>
+    <p class="top-link"><a href="setup.html">Setup checklist and how to use folders</a></p>
+    <h1>Nested Folders</h1>
+  </header>
+
+  <section id="general" class="general">
+    <h2>Folders and tabs</h2>
+    <div class="option">
+      <label class="check"><input name="closeCollapses" type="checkbox"> <span><span class="close-key">⌘W</span> closes the folder instead of the tab</span></label>
+      <p class="hint">On a tab inside a folder, the shortcut closes the folder and moves you to a tab outside it. Tabs outside folders close as usual.</p>
+    </div>
+    <div class="option">
+      <label class="check"><input name="trackOrigin" type="checkbox"> Mark tabs that leave their original page</label>
+      <p class="hint">A tab in a folder that browses away from the page it was saved with shows a faint <b>/</b> before its title. Click its icon to go back.</p>
+    </div>
+    <div class="option">
+      <label class="check"><input name="jumpToFolderTab" type="checkbox"> Go to a page's folder tab instead of opening it again</label>
+      <p class="hint">In a new tab, opening a page from the address bar that's already in a folder takes you to that tab and opens its folder. Typing part of a folder tab's name also shows it near the top of the list. Press <span class="alt-key">Option</span>+Enter to open a second copy anyway.</p>
+    </div>
+    <div class="option">
+      <label class="check"><input name="theme" type="checkbox"> Use the Zen-style look</label>
+      <p class="hint">A floating, rounded page, folder icons and tab colours. Folders still nest without it, in Firefox's own style.</p>
+    </div>
+    <div class="option sub">
+      <label class="check"><input name="followTheme" type="checkbox"> Use my Firefox theme's colours</label>
+      <p class="hint">With a theme from Settings &gt; Extensions &amp; Themes, its colours and header image show behind the folders and tabs. Turn this off to keep the Zen grey with every theme. The System, Light and Dark themes always use the Zen grey.</p>
+    </div>
+    <div class="option">
+      <label class="field inline">
+        <span>Folder animation</span>
+        <select name="foldSpeed">
+          <option value="off">Off</option>
+          <option value="fast">Fast</option>
+          <option value="normal">Normal</option>
+          <option value="slow">Slow</option>
+        </select>
+      </label>
+      <p class="hint">How folders open and close in the sidebar. With Reduce Motion turned on in your computer's settings, they always open instantly.</p>
+    </div>
+  </section>
+
+  <section id="meetings" class="general">
+    <h2>Meetings</h2>
+    <div class="option">
+      <label class="check"><input id="calendarMeetings" type="checkbox"> Show upcoming meetings from Google Calendar</label>
+      <p class="hint">When Google Calendar reminds you of a meeting, it shows under your pinned tabs until the meeting ends, with a <b>Join</b> button for Zoom and Google Meet links. Zoom opens in its app if you have it.</p>
+      <p class="hint">Keep Google Calendar open in a pinned tab: the add-on stops Firefox from unloading it and reloads it if it's unloaded anyway. In Calendar's settings, set <b>Notification settings</b> to <b>Desktop notifications</b>. Turning this on asks Firefox for access to calendar.google.com; nothing is sent anywhere else.</p>
+      <p class="hint" id="calendar-status" hidden></p>
+    </div>
+  </section>
+
+  <section id="icons" class="general icons">
+    <h2>Folder icons</h2>
+    <p class="hint">Pick an icon for any folder. You can also right-click a folder in the sidebar and choose <b>Change Icon…</b>. Icons are part of the Zen-style look, and live folders keep their pull-request icon.</p>
+    <ul id="icon-folders" class="icon-folders"></ul>
+    <p class="hint" id="icon-empty" hidden>You don't have any folders yet. Right-click a tab and choose <b>Add Tab to New Group</b> to make one.</p>
+  </section>
+
+  <template id="icon-picker-template">
+    <div class="icon-picker">
+      <input type="search" class="icon-search" placeholder="Search icons" spellcheck="false" aria-label="Search icons">
+      <div class="icon-grid" role="listbox"></div>
+      <p class="hint icon-none" hidden>No icons match.</p>
+    </div>
+  </template>
+
+  <header class="section-head">
+    <h2>Live folders</h2>
+    <p class="lede">Folders that fill themselves with your open GitHub pull requests. They use this browser's GitHub sign-in, so there's no token to set up. New pull requests open as unloaded tabs; merged or closed ones are removed.</p>
+  </header>
+
+  <div id="folders"></div>
+
+  <button id="add" type="button" class="secondary">Add live folder</button>
+
+  <section id="updates" class="updates">
+    <h2>Updates</h2>
+    <p class="lede" id="update-release" hidden></p>
+    <div id="update-dev" hidden>
+    <p class="lede">When you run <code>build.sh</code>, this add-on installs the new build by itself within a minute.</p>
+    <label class="check"><input id="auto-update" type="checkbox"> Install new builds automatically</label>
+    <p class="hint" id="update-source"></p>
+    <div class="folder-foot">
+      <p class="status" id="update-status" aria-live="polite"></p>
+      <div class="actions">
+        <button type="button" id="update-now" class="secondary">Check now</button>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <template id="folder-template">
+    <section class="folder">
+      <div class="folder-head">
+        <label class="field grow">
+          <span>Folder</span>
+          <input name="path" type="text" placeholder="GitHub / Pull Requests" spellcheck="false">
+        </label>
+        <label class="field">
+          <span>Colour</span>
+          <select name="color">
+            <option>grey</option><option>blue</option><option>purple</option><option>cyan</option>
+            <option>green</option><option>yellow</option><option>orange</option><option>red</option><option>pink</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint">Use <code>/</code> to nest it, for example <code>GitHub / Reviews</code>.</p>
+
+      <fieldset>
+        <legend>Show open pull requests</legend>
+        <label class="check"><input name="reviewRequested" type="checkbox"> Waiting for your review</label>
+        <label class="check"><input name="authorMe" type="checkbox"> Created by you</label>
+        <label class="check"><input name="assignedMe" type="checkbox"> Assigned to you</label>
+        <label class="check"><input name="includeDrafts" type="checkbox"> Include drafts</label>
+      </fieldset>
+
+      <div class="row">
+        <label class="field grow">
+          <span>Hide repositories <em>(one per line, like <code>owner/repo</code>)</em></span>
+          <textarea name="excludeRepos" rows="2" spellcheck="false"></textarea>
+        </label>
+      </div>
+      <div class="row">
+        <label class="field grow">
+          <span>Extra search terms <em>(optional, GitHub search syntax, like <code>org:my-org</code>)</em></span>
+          <input name="extraQuery" type="text" spellcheck="false">
+        </label>
+        <label class="field">
+          <span>Refresh every</span>
+          <select name="intervalMinutes">
+            <option value="5">5 minutes</option>
+            <option value="15">15 minutes</option>
+            <option value="30">30 minutes</option>
+            <option value="60">hour</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="folder-foot">
+        <p class="status" aria-live="polite"></p>
+        <div class="actions">
+          <button type="button" class="refresh secondary">Refresh now</button>
+          <button type="button" class="remove danger">Remove</button>
+        </div>
+      </div>
+    </section>
+  </template>
+</main>
+<script src="icons.js"></script>
+<script src="options.js"></script>
+</body>
+</html>
