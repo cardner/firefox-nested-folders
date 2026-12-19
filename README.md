@@ -11,7 +11,7 @@ Arc- and Zen-style folders for Firefox's own vertical tabs:
   or Jira issues.
 - **Upcoming meetings from Google Calendar** under your pinned tabs, with a
   **Join** button that opens Zoom in its app.
-- **Folders on all your devices,** through Firefox Sync.
+- **Folders and pinned tabs on all your devices,** through Firefox Sync.
 - **A Zen-style look:** a floating, rounded page, folder icons and smooth
   open-and-close animations. It works with Firefox themes: a theme's colours
   and header image show behind the folders and tabs.
@@ -234,15 +234,15 @@ and keeps the list current.
 ### Syncing folders between devices
 
 Firefox Sync doesn't sync open tabs or tab groups: other devices only list
-them. So the add-on keeps your folders in a bookmark folder, which Sync
-carries everywhere.
+them. So the add-on keeps your folders and pinned tabs in a bookmark folder,
+which Sync carries everywhere.
 
 **To set it up:**
 
 1. On each device, sign in to the same Firefox account. In Firefox's settings,
    under **Sync**, make sure **Bookmarks** and **Add-ons** are ticked.
-2. On one device, open the add-on's settings and tick **Sync folders between
-   devices with Firefox Sync** under **Sync**. Firefox asks for access to your
+2. On one device, open the add-on's settings and tick **Sync folders and
+   pinned tabs between devices with Firefox Sync** under **Sync**. Firefox asks for access to your
    bookmarks.
 3. Give Sync a minute (or choose **Sync Now** from your account menu), then do
    the same on your other devices. Their folders merge with the first one's:
@@ -252,21 +252,27 @@ carries everywhere.
 
 - Folders and subfolders, the tabs in them and their order, each tab's name
   and original page.
+- Pinned tabs and their order, each saved with the page you pinned it at. They
+  are kept in **Pinned Tabs** inside the **Nested Folders** bookmark folder.
 - Folder colours, folder icons and the settings on the settings page, if
   **Add-ons** is ticked in Sync.
-- Tabs from another device open unloaded in their folder, so they cost almost
-  nothing until you click them.
+- Tabs from another device open unloaded in their folder or among your pinned
+  tabs, so they cost almost nothing until you click them.
 
 **What stays on each device:** live folders (each device makes its own),
 which folders are open, pages a tab has browsed to since it was saved, and
-pinned and loose tabs. Meetings and the sync setting itself are also set per
+loose tabs. Meetings and the sync setting itself are also set per
 device.
 
 **How it behaves:**
 
-- Closing a folder tab, or taking it out of its folder, removes it on your
-  other devices. Closing a whole window doesn't: its folders open again in
-  another window, so you can't lose them by closing a window.
+- Closing a folder tab or pinned tab, taking a tab out of its folder, or
+  unpinning it removes it on your other devices. Pinning a folder tab moves it
+  to your pinned tabs everywhere.
+- To change the page a pinned tab syncs, unpin it and pin it again on the page
+  you want.
+- Closing a whole window doesn't remove its tabs: its folders and pinned tabs
+  open again in another window, so you can't lose them by closing a window.
 - If another device removes the tab you're looking at, it's taken out of its
   folder here instead of closed.
 - If the **Nested Folders** bookmark folder is deleted, or most of it vanishes
@@ -506,8 +512,8 @@ pages. Rebuild to see a change.
 - `tools/calendar-probe/`: a separate test add-on that records what Google
   Calendar's notifications contain, for checking after a Google change. Build
   it by zipping the folder's files into an `.xpi`.
-- `sync.js`: folder sync. It mirrors folders into the **Nested Folders**
-  bookmark folder and back, comparing both with what they last agreed on to
+- `sync.js`: folder sync. It mirrors folders and pinned tabs into the
+  **Nested Folders** bookmark folder and back, comparing both with what they last agreed on to
   tell which side changed, and syncs colours, icons and settings through
   `storage.sync`.
 - `update.js`: for builds made on your own computer, installs new builds from

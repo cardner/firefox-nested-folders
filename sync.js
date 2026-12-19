@@ -6,6 +6,7 @@
  *
  *   Other Bookmarks
  *     Nested Folders            <- fixed id, so every device shares one
+ *       Pinned Tabs             <- also a fixed id: the pinned tabs, in order
  *       Work                    <- a folder
  *         Design doc            <- a folder tab: its name and original page
  *         Design                <- a subfolder (after the folder's tabs)
@@ -15,8 +16,10 @@
  *
  *   - A tab added to a folder becomes a bookmark; a bookmark from another
  *     device opens as an unloaded tab in its folder.
- *   - Closing a folder tab, or taking it out of its folder, deletes its
- *     bookmark. Closing a window doesn't: those tabs open again in another
+ *   - Pinned tabs work the same way, through Pinned Tabs. Each is saved with
+ *     the page it was pinned at, not wherever it has browsed to since.
+ *   - Closing a folder tab or pinned tab, or taking it out of its folder or
+ *     unpinning it, deletes its bookmark. Closing a window doesn't: those tabs open again in another
  *     window, so folders aren't lost with a window.
  *   - Renames, original pages, moves between folders and the order of tabs
  *     and folders go whichever way they changed. If both changed, the
@@ -43,6 +46,9 @@ const MAX_DELETED = 500;
 // each device, and sync itself is turned on per device.
 const SYNCED_OPTIONS = ["closeCollapses", "theme", "foldSpeed", "trackOrigin", "followTheme", "jumpToFolderTab"];
 const COLORS_KEY = "folderColors"; // storage.sync: { path: color }
+// The path pinned tabs sync under. No folder can have it (folder paths never
+// contain this character).
+const PINNED = "\u0000pinned";
 
 const fsync = {
   on: false,
@@ -52,6 +58,7 @@ const fsync = {
   running: false,
   again: false,
   state: null,
+  pinnedId: null, // the Pinned Tabs bookmark folder
   tabGuids: new Map(), // tab id -> bookmark id, for noticing closed tabs
   // Which way to settle order where things were added this pass: by path for
   // tabs, by parent path for folders.
@@ -105,8 +112,8 @@ async function saveSyncState() {
 
 async function readFolders() {
   const wins = (await browser.windows.getAll({ windowTypes: ["normal"] })).filter(w => !w.incognito);
-  const tabs = []; // folder tabs that sync
-  const strays = []; // tabs that have a bookmark id but are no longer in a synced folder
+  const tabs = []; // folder tabs and pinned tabs that sync
+  const strays = []; // tabs that have a bookmark id but no longer sync (left their folder, unpinned)
   const groups = []; // canonical folders, in strip order
   for (const w of wins) {
     const [wGroups, wTabs] = await Promise.all([
@@ -139,9 +146,11 @@ async function readFolders() {
     wTabs.forEach((t, i) => {
       const g = inGroup(t) ? byId.get(t.groupId) : null;
       const segs = g ? splitPath(g.title) : [];
-      const syncs = g && !t.pinned && !isPlaceholder(t) && segs.length && !liveKeys.has(keyOf(segs));
+      const pinned = t.pinned && !isPlaceholder(t);
+      const syncs =
+        pinned || (g && !t.pinned && !isPlaceholder(t) && segs.length && !liveKeys.has(keyOf(segs)));
       if (syncs) {
-        candidates.push({ t, segs, guid: guids[i] || null });
+        candidates.push({ t, segs: pinned ? [] : segs, pinned, guid: guids[i] || null });
       } else if (guids[i] && !isPlaceholder(t)) {
         strays.push({ tabId: t.id, guid: guids[i] });
       }
@@ -149,7 +158,7 @@ async function readFolders() {
     const info = new Map(
       (await browser.nestedFolders.getTabInfo(candidates.map(c => c.t.id))).map(i => [i.tabId, i])
     );
-    for (const { t, segs, guid } of candidates) {
+    for (const { t, segs, pinned, guid } of candidates) {
       const i = info.get(t.id) || {};
       const url = i.origin || t.url || "";
       if (!SYNCABLE_URL.test(url)) {
@@ -162,9 +171,10 @@ async function readFolders() {
         index: t.index,
         active: t.active,
         segs,
-        path: displayPath(segs),
+        path: pinned ? PINNED : displayPath(segs),
+        pinned,
         url,
-        custom: i.title || "",
+        custom: pinned ? "" : i.title || "", // pinned tabs show no custom name
         title: t.title || url,
         named: !titleIsAddress(t.title, url), // the page has given its title
         loading: t.status === "loading",
@@ -175,7 +185,7 @@ async function readFolders() {
   return { tabs, strays, groups };
 }
 
-async function readBookmarks(rootId) {
+async function readBookmarks(rootId, pinnedId = fsync.pinnedId) {
   const [root] = await browser.bookmarks.getSubTree(rootId);
   const items = new Map(); // id -> { guid, segs, path, title, url, parentId }
   const folders = new Map(); // path -> { id, tabs: [ids], subfolders: [names], children: count }
@@ -184,6 +194,18 @@ async function readBookmarks(rootId) {
     const here = folders.get(displayPath(segs));
     for (const child of node.children || []) {
       if (child.type === "separator") {
+        continue;
+      }
+      if (!segs.length && child.id === pinnedId) {
+        // Pinned Tabs: its bookmarks, in order. Folders in it are ignored.
+        const box = { id: child.id, tabs: [], subfolders: [], segs: [], pinned: true };
+        folders.set(PINNED, box);
+        for (const c of child.children || []) {
+          if (c.url) {
+            items.set(c.id, { guid: c.id, segs: [], path: PINNED, title: c.title || "", url: c.url, parentId: child.id });
+            box.tabs.push(c.id);
+          }
+        }
         continue;
       }
       if (child.url) {
@@ -232,10 +254,15 @@ async function ensureBookmarkFolder(B, segs) {
   return parent;
 }
 
+// Where a tab's bookmark belongs: Pinned Tabs, or its folder (made if needed).
+function bookmarkFolderFor(B, t) {
+  return t.path === PINNED ? B.folders.get(PINNED) : ensureBookmarkFolder(B, t.segs);
+}
+
 /* ---- Changing the folders ------------------------------------------------ */
 
 async function targetWindow(path, F) {
-  const g = F.groups.find(x => x.path === path);
+  const g = path === PINNED ? F.tabs.find(t => t.pinned) : F.groups.find(x => x.path === path);
   if (g) {
     return g.windowId;
   }
@@ -291,12 +318,16 @@ async function openFromBookmarks(windowId, items) {
     } catch (e) {
       tab = await browser.tabs.create({ windowId, url: b.url, active: false });
     }
+    if (b.path === PINNED) {
+      // Pinned after it's made: an unloaded tab can't be made pinned.
+      await browser.tabs.update(tab.id, { pinned: true });
+    }
     await browser.sessions.setTabValue(tab.id, SYNC_TAB_KEY, b.guid);
     await browser.nestedFolders.setTabInfo(tab.id, { origin: b.url });
     fsync.tabGuids.set(tab.id, b.guid);
     ids.push(tab.id);
   }
-  if (ids.length) {
+  if (ids.length && items[0].path !== PINNED) {
     await putInFolder(windowId, ids, items[0].segs);
   }
 }
@@ -310,7 +341,8 @@ async function unlinkTab(tabId) {
 
 async function syncPass() {
   const st = fsync.state;
-  const { guid: rootId, created } = await browser.nestedFolders.ensureSyncRoot();
+  const { guid: rootId, created, pinnedGuid, pinnedCreated } = await browser.nestedFolders.ensureSyncRoot();
+  fsync.pinnedId = pinnedGuid;
   let F = await readFolders();
   let B = await readBookmarks(rootId);
   let changed = false;
@@ -319,7 +351,7 @@ async function syncPass() {
   const pending = new Set(st.pending);
   const deleted = new Set(st.deleted);
 
-  // Tabs that left their folder (or were pinned, or put in a live folder):
+  // Tabs that left their folder (or were unpinned, or put in a live folder):
   // their bookmark goes.
   for (const s of F.strays) {
     pending.add(s.guid);
@@ -342,7 +374,16 @@ async function syncPass() {
   // Bookmarks gone that this device didn't delete: deleted on another device,
   // or in the Library. If most of them went at once (the folder deleted, or
   // bookmarks restored from a backup), put them back instead of closing tabs.
-  const missing = F.tabs.filter(t => t.guid && !B.items.has(t.guid));
+  let missing = F.tabs.filter(t => t.guid && !B.items.has(t.guid));
+  if (pinnedCreated) {
+    // Pinned Tabs was just made (it was deleted): pinned tabs start afresh.
+    for (const t of missing.filter(x => x.pinned)) {
+      await unlinkTab(t.tabId);
+      linked.delete(t.guid);
+      t.guid = null;
+    }
+    missing = missing.filter(t => t.guid);
+  }
   if (created || (missing.length >= 3 && missing.length > linked.size / 2)) {
     for (const t of missing) {
       await unlinkTab(t.tabId);
@@ -357,7 +398,11 @@ async function syncPass() {
     for (const t of missing) {
       await unlinkTab(t.tabId);
       if (t.active) {
-        await browser.tabs.ungroup([t.tabId]); // don't close the page you're on
+        // Don't close the page you're on: it just leaves its folder (or
+        // stays pinned, no longer synced).
+        if (!t.pinned) {
+          await browser.tabs.ungroup([t.tabId]);
+        }
       } else {
         await browser.tabs.remove(t.tabId);
       }
@@ -396,7 +441,7 @@ async function syncPass() {
       t.guid = match.guid;
       st.items[match.guid] = { path: match.path, title: match.title, url: match.url };
     } else {
-      const folder = await ensureBookmarkFolder(B, t.segs);
+      const folder = await bookmarkFolderFor(B, t);
       const title = t.custom || t.title;
       const made = await browser.bookmarks.create({
         parentId: folder.id,
@@ -449,7 +494,7 @@ async function syncPass() {
       continue;
     }
     fsync.hints.pullTabs.add(path);
-    if (!F.groups.some(g => g.path === path && g.windowId === windowId)) {
+    if (path !== PINNED && !F.groups.some(g => g.path === path && g.windowId === windowId)) {
       fsync.hints.pullFolders.add(parentPath(list[0].segs));
     }
     await openFromBookmarks(windowId, list);
@@ -461,7 +506,7 @@ async function syncPass() {
   }
 
   // Names, original pages and folders, for tabs on both sides.
-  const moves = new Map(); // "group|path" -> { windowId, groupId, segs, tabIds }
+  const moves = new Map(); // "window|group|path" -> { windowId, groupId, segs, path, fromPinned, tabIds }
   for (const t of F.tabs) {
     const b = t.guid && B.items.get(t.guid);
     if (!b) {
@@ -471,15 +516,15 @@ async function syncPass() {
 
     if (t.path !== b.path) {
       if (b.path === base.path) {
-        const folder = await ensureBookmarkFolder(B, t.segs);
+        const folder = await bookmarkFolderFor(B, t);
         await browser.bookmarks.move(t.guid, { parentId: folder.id, index: folder.tabs.length });
         folder.tabs.push(t.guid);
         fsync.hints.pushTabs.add(t.path);
         changed = true;
       } else {
-        const k = `${t.groupId}|${b.path}`;
+        const k = `${t.windowId}|${t.groupId}|${b.path}`;
         if (!moves.has(k)) {
-          moves.set(k, { windowId: t.windowId, groupId: t.groupId, segs: b.segs, tabIds: [] });
+          moves.set(k, { windowId: t.windowId, groupId: t.groupId, segs: b.segs, path: b.path, fromPinned: t.pinned, tabIds: [] });
         }
         moves.get(k).tabIds.push(t.tabId);
         fsync.hints.pullTabs.add(b.path);
@@ -497,7 +542,7 @@ async function syncPass() {
 
     const localTitle = t.custom || base.title;
     if (b.title !== base.title) {
-      if (t.custom !== b.title) {
+      if (!t.pinned && t.custom !== b.title) {
         await browser.nestedFolders.setTabInfo(t.tabId, { title: b.title });
         changed = true;
       }
@@ -511,7 +556,20 @@ async function syncPass() {
     }
   }
   for (const m of moves.values()) {
-    await putInFolder(m.windowId, m.tabIds, m.segs, m.groupId);
+    if (m.path === PINNED) {
+      // Pinned on another device.
+      for (const id of m.tabIds) {
+        await browser.tabs.update(id, { pinned: true });
+      }
+    } else {
+      if (m.fromPinned) {
+        // Unpinned on another device, into a folder.
+        for (const id of m.tabIds) {
+          await browser.tabs.update(id, { pinned: false });
+        }
+      }
+      await putInFolder(m.windowId, m.tabIds, m.segs, m.fromPinned ? null : m.groupId);
+    }
     changed = true;
   }
 
@@ -694,7 +752,8 @@ async function syncColors(F, B) {
 
 async function pruneEmptyFolders(B) {
   let removed = false;
-  const paths = [...B.folders.keys()].filter(Boolean).sort((a, b) => b.length - a.length);
+  // Pinned Tabs stays even when empty.
+  const paths = [...B.folders.keys()].filter(p => p && p !== PINNED).sort((a, b) => b.length - a.length);
   const hasTabs = path =>
     [...B.items.values()].some(b => b.path === path || b.path.startsWith(path + " / "));
   for (const path of paths) {
@@ -867,7 +926,8 @@ async function applySyncOption() {
   }
 }
 
-// A folder tab closed by you (not by closing its window) deletes its bookmark.
+// A folder tab or pinned tab closed by you (not by closing its window)
+// deletes its bookmark.
 browser.tabs.onRemoved.addListener((tabId, info) => {
   const guid = fsync.tabGuids.get(tabId);
   fsync.tabGuids.delete(tabId);
@@ -883,8 +943,8 @@ for (const ev of [browser.tabs.onCreated, browser.tabs.onMoved, browser.tabs.onA
   ev.addListener(() => scheduleSync());
 }
 browser.tabs.onUpdated.addListener((id, change, tab) => {
-  // A folder tab finishing loading may have its first real title to save.
-  if ("groupId" in change || "pinned" in change || (change.status === "complete" && inGroup(tab))) {
+  // A folder or pinned tab finishing loading may have its first real title to save.
+  if ("groupId" in change || "pinned" in change || (change.status === "complete" && (inGroup(tab) || tab.pinned))) {
     scheduleSync();
   }
 });
