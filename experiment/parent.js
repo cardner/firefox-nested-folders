@@ -520,20 +520,43 @@ function notifyTabInfo() {
 // Firefox Sync merges them instead of making copies.
 const SYNC_ROOT_GUID = "nfNestedRoot";
 const SYNC_ROOT_TITLE = "Nested Folders";
+// Pinned tabs sync through this folder inside the root, also with a fixed id
+// so every device shares one.
+const SYNC_PINNED_GUID = "nfPinnedTabs";
+const SYNC_PINNED_TITLE = "Pinned Tabs";
 
+// The root bookmark folder, and the Pinned Tabs folder inside it, made if
+// missing. Says which of them had to be made.
 async function ensureSyncRoot() {
   const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
-  const found = await PlacesUtils.bookmarks.fetch(SYNC_ROOT_GUID);
-  if (found) {
-    return { guid: found.guid, created: false };
+  let created = false;
+  if (!(await PlacesUtils.bookmarks.fetch(SYNC_ROOT_GUID))) {
+    await PlacesUtils.bookmarks.insert({
+      guid: SYNC_ROOT_GUID,
+      parentGuid: PlacesUtils.bookmarks.unfiledGuid,
+      type: PlacesUtils.bookmarks.TYPE_FOLDER,
+      title: SYNC_ROOT_TITLE,
+    });
+    created = true;
   }
-  const made = await PlacesUtils.bookmarks.insert({
-    guid: SYNC_ROOT_GUID,
-    parentGuid: PlacesUtils.bookmarks.unfiledGuid,
-    type: PlacesUtils.bookmarks.TYPE_FOLDER,
-    title: SYNC_ROOT_TITLE,
-  });
-  return { guid: made.guid, created: true };
+  let pinnedCreated = false;
+  const pinned = await PlacesUtils.bookmarks.fetch(SYNC_PINNED_GUID);
+  if (!pinned || pinned.parentGuid !== SYNC_ROOT_GUID) {
+    if (pinned) {
+      // Moved out of Nested Folders (in the Library): put it back.
+      await PlacesUtils.bookmarks.update({ guid: SYNC_PINNED_GUID, parentGuid: SYNC_ROOT_GUID, index: 0 });
+    } else {
+      await PlacesUtils.bookmarks.insert({
+        guid: SYNC_PINNED_GUID,
+        parentGuid: SYNC_ROOT_GUID,
+        index: 0,
+        type: PlacesUtils.bookmarks.TYPE_FOLDER,
+        title: SYNC_PINNED_TITLE,
+      });
+      pinnedCreated = true;
+    }
+  }
+  return { guid: SYNC_ROOT_GUID, created, pinnedGuid: SYNC_PINNED_GUID, pinnedCreated };
 }
 
 function tabURL(tab) {
@@ -758,11 +781,18 @@ class TabPages {
     return !!tab?.group && !tab.pinned && !tab.hasAttribute(PLACEHOLDER_ATTR);
   }
 
+  // Tabs whose original page is kept: folder tabs, and pinned tabs (so folder
+  // sync saves the page a tab was pinned at, not wherever it has browsed to).
+  // Renaming and the "browsed away" marker are for folder tabs only.
+  tracksPage(tab) {
+    return this.isFolderTab(tab) || (!!tab?.pinned && !tab.hasAttribute(PLACEHOLDER_ATTR));
+  }
+
   // Called once per frame by WindowDecorator.update().
   update() {
     const seen = new Set();
     for (const tab of this.gBrowser.tabs) {
-      if (!this.isFolderTab(tab)) {
+      if (!this.tracksPage(tab)) {
         continue;
       }
       seen.add(tab);
@@ -777,6 +807,16 @@ class TabPages {
           this.tentative.add(tab);
         }
         notifyTabInfo();
+      }
+      if (!this.isFolderTab(tab)) {
+        // A pinned tab: no marker or custom name (a folder tab that was
+        // pinned shows its page's title again).
+        tab.removeAttribute("zs-changed");
+        if (tab.hasAttribute("zs-renamed")) {
+          tab.removeAttribute("zs-renamed");
+          this.restorePageTitle(tab);
+        }
+        continue;
       }
       // Origins are still recorded with tracking off, so turning it back on
       // picks up where it left off.
@@ -794,8 +834,8 @@ class TabPages {
         this.restorePageTitle(tab);
       }
     }
-    // A tab that left its folder becomes an ordinary tab again. (Moving it
-    // between folders keeps everything: it's back in a folder by now.)
+    // A tab that left its folder (or was unpinned) becomes an ordinary tab
+    // again. (Moving it between folders, or pinning it, keeps everything.)
     for (const tab of this.known) {
       if (seen.has(tab)) {
         continue;

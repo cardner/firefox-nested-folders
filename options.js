@@ -375,7 +375,7 @@ async function showSync() {
   } else if (status?.state === "ok") {
     const at = new Date(status.at).toLocaleTimeString(undefined, { timeStyle: "short" });
     const n = status.tabs === 1 ? "1 tab" : `${status.tabs} tabs`;
-    text = `Working: ${n} in folders, last checked at ${at}.`;
+    text = `Working: ${n} in folders and pinned, last checked at ${at}.`;
     if (setup.syncAddons === false) {
       text += " Add-ons are off in Firefox's Sync settings, so colours, icons and settings stay on this device.";
     }

@@ -208,7 +208,7 @@
         "name": "ensureSyncRoot",
         "type": "function",
         "async": true,
-        "description": "Make sure the \"Nested Folders\" bookmark folder used for syncing exists, with its fixed id. Resolves to {guid, created}.",
+        "description": "Make sure the \"Nested Folders\" bookmark folder used for syncing, and the \"Pinned Tabs\" folder inside it, exist with their fixed ids. Resolves to {guid, created, pinnedGuid, pinnedCreated}.",
         "parameters": []
       },
       {
