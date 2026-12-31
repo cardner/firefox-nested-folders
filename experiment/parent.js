@@ -1311,6 +1311,116 @@ class FolderJump {
   }
 }
 
+/* ---- New tabs opened from a folder tab --------------------------------------
+   Firefox puts a tab opened from a link next to the tab it came from, inside
+   its folder, and a blank new tab at the very end of the list. When the tab
+   you're on is in a folder, both go to the first spot below the folders
+   instead. Duplicates, and tabs made with a folder's own "New Tab" command,
+   stay in the folder. */
+class NewTabPlacer {
+  constructor(win, decorator) {
+    this.win = win;
+    this.gBrowser = win.gBrowser;
+    this.pages = decorator.pages;
+    this.openingNewTab = 0;
+    this.duplicating = 0;
+    // Folders that Firefox opened only because a new tab was put in them.
+    this.openedFor = new WeakMap();
+
+    this.unwrap = [
+      this.countCalls(win.BrowserCommands, "openTab", "openingNewTab"),
+      this.countCalls(win.gBrowser, "duplicateTab", "duplicating"),
+      this.countCalls(win.TabContextMenu, "duplicateSelectedTabs", "duplicating"),
+      // With a delta it opens an earlier or later page of the tab's history,
+      // which counts as a new tab.
+      this.countCalls(win, "duplicateTabIn", "duplicating", (tab, where, delta) => !delta),
+    ];
+    this.onOpen = e => this.handleOpen(e);
+    this.onExpand = e => {
+      const added = e.target.tabs?.find(t => t.initializing);
+      if (added) {
+        this.openedFor.set(added, e.target);
+      }
+    };
+    this.gBrowser.tabContainer.addEventListener("TabOpen", this.onOpen);
+    this.gBrowser.tabContainer.addEventListener("TabGroupExpand", this.onExpand);
+  }
+
+  // Keep this[counter] above zero while object[name] runs. Returns a function
+  // that puts the original back.
+  countCalls(object, name, counter, applies = () => true) {
+    const original = object?.[name];
+    if (typeof original !== "function") {
+      return () => {};
+    }
+    const own = Object.hasOwn(object, name);
+    const placer = this;
+    const wrapper = function (...args) {
+      const counts = applies(...args);
+      placer[counter] += counts ? 1 : 0;
+      try {
+        return original.apply(this, args);
+      } finally {
+        placer[counter] -= counts ? 1 : 0;
+      }
+    };
+    object[name] = wrapper;
+    return () => {
+      if (object[name] !== wrapper) {
+        return;
+      }
+      if (own) {
+        object[name] = original;
+      } else {
+        delete object[name];
+      }
+    };
+  }
+
+  handleOpen(e) {
+    const tab = e.target;
+    const from = tab.openerTab || (this.openingNewTab ? this.gBrowser.selectedTab : null);
+    if (this.duplicating || e.detail?.adoptedTab || from === tab || !this.pages.isFolderTab(from)) {
+      return;
+    }
+    const folder = from.group;
+    // Once Firefox has finished opening the tab, but before it's drawn.
+    Promise.resolve().then(() => {
+      try {
+        this.place(tab, folder);
+      } catch (err) {
+        console.error("Nested Folders:", err);
+      }
+    });
+  }
+
+  place(tab, folder) {
+    if (!tab.isConnected || tab.closing || tab.pinned || tab.splitview) {
+      return;
+    }
+    if (tab.group && tab.group !== folder) {
+      return; // something put it in another folder on purpose
+    }
+    const last = Array.from(this.gBrowser.tabContainer.querySelectorAll("tab-group")).at(-1);
+    if (!last) {
+      return;
+    }
+    this.gBrowser.moveTabAfter(tab, last);
+    const opened = this.openedFor.get(tab);
+    if (opened?.isConnected) {
+      opened.collapsed = true;
+    }
+  }
+
+  destroy() {
+    this.gBrowser.tabContainer.removeEventListener("TabOpen", this.onOpen);
+    this.gBrowser.tabContainer.removeEventListener("TabGroupExpand", this.onExpand);
+    for (const unwrap of this.unwrap) {
+      unwrap();
+    }
+  }
+}
+
 /* ---- Upcoming meetings, under the pinned tabs --------------------------------
    calendar.js sends the meetings Google Calendar has reminded you of, and
    whether its tab can still remind you, with setMeetings. Each window draws
@@ -1700,6 +1810,7 @@ class WindowDecorator {
     this.pages = new TabPages(win, this);
     this.iconMenu = new FolderIconMenu(win);
     this.jump = new FolderJump(win, this);
+    this.newTabs = new NewTabPlacer(win, this);
     this.meetings = new MeetingRows(win);
     this.applyOptions();
     this.holdAutoScroll();
@@ -1946,6 +2057,7 @@ class WindowDecorator {
     this.pages.destroy();
     this.iconMenu.destroy();
     this.jump.destroy();
+    this.newTabs.destroy();
     this.meetings.destroy();
     this.container.style.removeProperty("--nf-row-h");
     this.container.style.removeProperty("--nf-tab-h");

@@ -77,9 +77,10 @@ It takes about five minutes.
 - **Folders stay above your loose tabs.** You can drag folders to reorder the
   ones at the same level.
 - **Live folders stay at the bottom** of the folder list, below your own
-  folders. So does a parent that holds only live folders, like `GitHub` or
-  `Jira`. A live folder inside a folder that has its own tabs goes to the
-  bottom of that folder.
+  folders, whenever you add or drag a folder. So does a parent that holds only
+  live folders, and a `GitHub` or `Jira` folder with a live folder in it, even
+  if you've added tabs or other folders to it. A live folder inside any other
+  folder that has its own tabs goes to the bottom of that folder.
 - **Making a subfolder:** right-click a tab inside a folder and choose
   **Move to New Subfolder**.
 - **Moving a tab into a folder:** right-click it and choose
@@ -107,6 +108,9 @@ It takes about five minutes.
   really close a tab in a folder, click its × or right-click it and choose
   **Close Tab**. Tabs outside folders close as usual. You can turn this off in
   the settings.
+- **New tabs open below the folders.** When you're on a tab in a folder, a link
+  you open in a new tab, or a blank new tab, goes to the first spot under the
+  folders, not into the folder. Duplicating a tab keeps the copy in the folder.
 - **Dragging a tab out of its folder** makes it an ordinary tab again, and it
   forgets its name and original page.
 - **Opening a page that's already in a folder** takes you to its tab. In a new
