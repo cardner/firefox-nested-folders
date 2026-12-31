@@ -92,7 +92,7 @@
         "name": "getSetup",
         "type": "function",
         "async": true,
-        "description": "Report whether the Firefox settings this add-on needs are on, and the state of Firefox Sync. Resolves to {verticalTabs, firefoxVersion, syncSignedIn, syncBookmarks, syncAddons}.",
+        "description": "Report whether the Firefox settings this add-on needs are on, and the state of Firefox Sync. Resolves to {verticalTabs, restoreSession, firefoxVersion, syncSignedIn, syncBookmarks, syncAddons}.",
         "parameters": []
       },
       {
@@ -105,7 +105,8 @@
             "name": "item",
             "type": "string",
             "enum": [
-              "verticalTabs"
+              "verticalTabs",
+              "restoreSession"
             ]
           }
         ]

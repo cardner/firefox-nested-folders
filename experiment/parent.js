@@ -707,6 +707,12 @@ const SETUP = {
       Services.prefs.setBoolPref("sidebar.verticalTabs", true);
     },
   },
+  // "Open previous windows and tabs". Without it Firefox drops every tab when
+  // it quits, along with folder tabs' names and original pages.
+  restoreSession: {
+    check: () => Services.prefs.getIntPref("browser.startup.page", 1) === 3,
+    apply: () => Services.prefs.setIntPref("browser.startup.page", 3),
+  },
 };
 
 // A looser match, for "is this page already in a folder?": ignores the
@@ -2276,6 +2282,7 @@ this.nestedFolders = class extends ExtensionAPI {
         async getSetup() {
           return {
             verticalTabs: SETUP.verticalTabs.check(),
+            restoreSession: SETUP.restoreSession.check(),
             firefoxVersion: Services.appinfo.version,
             // For the folder sync setting: is this Firefox signed in to Sync,
             // and are bookmarks and add-ons (which carries storage.sync) on?

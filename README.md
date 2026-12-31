@@ -123,7 +123,11 @@ It takes about five minutes.
     or pages that other add-ons open are left alone. You can turn this off in
     the settings.
 
-Names and original pages survive restarts.
+Names and original pages survive restarts when Firefox reopens your tabs: turn
+on **Open previous windows and tabs** in Firefox's settings, or use the button
+on the setup page. Without it, Firefox drops all your tabs when it quits. Folder
+sync then brings back only folder tabs, with their names and original pages,
+and pinned tabs.
 
 ### Settings
 
@@ -338,6 +342,10 @@ The **Updates** section of the add-on's settings says which kind you have.
 - **It installed, but folders aren't nested and there's no new look.**
   `extensions.experiments.enabled` is still `false`. The setup page says so
   too. Change it, then turn the add-on off and on again in `about:addons`.
+- **Tabs are gone after quitting or upgrading Firefox.** Turn on **Open
+  previous windows and tabs**, either from the setup page or in Firefox's
+  settings under **General › Startup**. Clearing history when Firefox closes
+  also drops your tabs.
 - **Folders aren't indented.** Turn on vertical tabs, either from the setup
   page or in Settings → General → Browser Layout. Also widen the sidebar:
   folders only show nested when it's expanded, not as a strip of icons.
@@ -532,7 +540,8 @@ pages. Rebuild to see a change.
   - For folder sync: reads and sets tabs' names and original pages, and
     creates the **Nested Folders** bookmark folder with a fixed id, so every
     device shares one.
-  - Turns on vertical tabs when you click the setup page's button.
+  - Turns on vertical tabs, or reopening tabs at startup, when you click its
+    button on the setup page.
 
   This is the part most likely to need fixing after a Firefox update.
 - `theme.css`: the look.

@@ -66,7 +66,7 @@ const fsync = {
 };
 
 const emptyState = () => ({
-  items: {}, // bookmark id -> { path, title, url }
+  items: {}, // bookmark id -> { path, title, url, custom } (custom: the title is a name you gave the tab)
   order: {}, // path -> bookmark ids of its tabs, in order
   folders: {}, // parent path ("" for the top) -> subfolder names, in order
   colors: {}, // path -> colour
@@ -175,6 +175,7 @@ async function readFolders() {
         pinned,
         url,
         custom: pinned ? "" : i.title || "", // pinned tabs show no custom name
+        customKnown: !pinned && info.has(t.id), // false if the tab's name couldn't be read
         title: t.title || url,
         named: !titleIsAddress(t.title, url), // the page has given its title
         loading: t.status === "loading",
@@ -323,7 +324,10 @@ async function openFromBookmarks(windowId, items) {
       await browser.tabs.update(tab.id, { pinned: true });
     }
     await browser.sessions.setTabValue(tab.id, SYNC_TAB_KEY, b.guid);
-    await browser.nestedFolders.setTabInfo(tab.id, { origin: b.url });
+    // The bookmark's title is the page's own unless it was marked as a name
+    // you gave the tab; only then does it stay once the page loads.
+    const custom = b.path !== PINNED && fsync.state.items[b.guid]?.custom;
+    await browser.nestedFolders.setTabInfo(tab.id, custom ? { origin: b.url, title: b.title } : { origin: b.url });
     fsync.tabGuids.set(tab.id, b.guid);
     ids.push(tab.id);
   }
@@ -439,7 +443,13 @@ async function syncPass() {
     );
     if (match) {
       t.guid = match.guid;
-      st.items[match.guid] = { path: match.path, title: match.title, url: match.url };
+      const custom = !!st.items[match.guid]?.custom;
+      if (custom && !t.custom && t.customKnown) {
+        // The tab was opened again without the name it had: give it back.
+        await browser.nestedFolders.setTabInfo(t.tabId, { title: match.title });
+        t.custom = match.title;
+      }
+      st.items[match.guid] = { path: match.path, title: match.title, url: match.url, custom };
     } else {
       const folder = await bookmarkFolderFor(B, t);
       const title = t.custom || t.title;
@@ -453,7 +463,7 @@ async function syncPass() {
       fsync.hints.pushTabs.add(t.path);
       t.guid = made.id;
       B.items.set(made.id, { guid: made.id, segs: t.segs, path: t.path, title, url: t.url, parentId: folder.id });
-      st.items[made.id] = { path: t.path, title, url: t.url };
+      st.items[made.id] = { path: t.path, title, url: t.url, custom: !!t.custom };
       changed = true;
     }
     linked.add(t.guid);
@@ -499,7 +509,7 @@ async function syncPass() {
     }
     await openFromBookmarks(windowId, list);
     for (const b of list) {
-      st.items[b.guid] = { path: b.path, title: b.title, url: b.url };
+      st.items[b.guid] = { path: b.path, title: b.title, url: b.url, custom: !!st.items[b.guid]?.custom };
       linked.add(b.guid);
     }
     changed = true;
@@ -540,7 +550,9 @@ async function syncPass() {
       changed = true;
     }
 
-    const localTitle = t.custom || base.title;
+    // A cleared name gives way to the page's own title.
+    const cleared = base.custom && t.customKnown && !t.custom && t.named;
+    const localTitle = t.custom || (cleared ? t.title : base.title);
     if (b.title !== base.title) {
       if (!t.pinned && t.custom !== b.title) {
         await browser.nestedFolders.setTabInfo(t.tabId, { title: b.title });
@@ -593,7 +605,8 @@ async function syncPass() {
   for (const t of F.tabs) {
     const b = t.guid && B.items.get(t.guid);
     if (b) {
-      st.items[t.guid] = { path: b.path, title: b.title, url: b.url };
+      const custom = t.customKnown ? !!t.custom : !!st.items[t.guid]?.custom;
+      st.items[t.guid] = { path: b.path, title: b.title, url: b.url, custom };
       fsync.tabGuids.set(t.tabId, t.guid);
     }
   }
