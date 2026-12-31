@@ -232,15 +232,19 @@ async function arrange(windowId) {
   }
 
   // Live folders go below their ordinary siblings, and so does a parent
-  // folder that holds only live folders (like "GitHub" or "Jira"), so they
-  // end up at the bottom of the list. A parent with tabs of its own stays
-  // where you put it, with its live folders at the bottom inside it.
+  // folder that holds only live folders, so they end up at the bottom of the
+  // list. A "GitHub" or "Jira" folder with a live folder in it goes there
+  // whatever else it holds. Any other parent with tabs of its own stays where
+  // you put it, with its live folders at the bottom inside it.
   const ownTabs = new Map();
   for (const t of state.tabs) {
     if (inGroup(t) && !isPlaceholder(t)) {
       ownTabs.set(t.groupId, (ownTabs.get(t.groupId) || 0) + 1);
     }
   }
+  const isLive = n => liveKeys.has(keyOf(n.segs));
+  const holdsLive = n => children.get(n).some(k => isLive(k) || holdsLive(k));
+  const isService = n => /^(github|jira)$/i.test(n.segs.at(-1) || "");
   const sinks = new Map();
   const sinksDown = n => {
     if (!sinks.has(n)) {
@@ -248,7 +252,8 @@ async function arrange(windowId) {
       kids.forEach(sinksDown);
       sinks.set(
         n,
-        liveKeys.has(keyOf(n.segs)) ||
+        isLive(n) ||
+          (isService(n) && holdsLive(n)) ||
           (kids.length > 0 && !ownTabs.get(n.g.id) && kids.every(k => sinks.get(k)))
       );
     }
