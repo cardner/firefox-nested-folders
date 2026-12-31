@@ -35,7 +35,7 @@ async function refresh() {
   const total = document.querySelectorAll(".step").length;
   statusEl.className = "status" + (done === total ? " ok" : "");
   statusEl.textContent =
-    done === total ? "All set. Your folders will show in the sidebar." : "";
+    done === total ? "All set. Your folders will show in the sidebar, and your tabs will reopen after you quit." : "";
 }
 
 for (const step of document.querySelectorAll(".step")) {
